@@ -1,5 +1,6 @@
 package com.example.demo.security;
 
+import com.example.demo.enums.AccessType;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,9 @@ import java.util.Objects;
 @Component
 @Slf4j
 public class ApiRuleAuthorizer {
+
     private final ApiRuleRegistry apiRuleRegistry;
+    private final ApiAccessRegistry apiAccessRegistry;
 
     public AuthorizationDecision decide(Authentication authentication, HttpServletRequest request) {
 
@@ -25,18 +28,28 @@ public class ApiRuleAuthorizer {
 
         String path = request.getRequestURI().substring(request.getContextPath().length());
 
-        // không có rule thì từ chối kể cả System Admin
+        // có rule skip annotation
         var rule = apiRuleRegistry.match(request.getMethod(), path);
-        if (rule.isEmpty()) {
-            log.warn("Chưa có api rule cho {} {}", request.getMethod(), path);
-            return new AuthorizationDecision(false);
+        if (rule.isPresent()) {
+            return new AuthorizationDecision(hasAuthority(authentication, rule.get().permissionCode()));
         }
 
-        // user phải có permission của rule
-        String required = rule.get().permissionCode();
-        boolean granted = authentication.getAuthorities().stream()
-                .anyMatch(a -> Objects.equals(a.getAuthority(), required));
-        return new AuthorizationDecision(granted);
+        // k có rule dùng annotation
+        var access = apiAccessRegistry.match(request.getMethod(), path);
+        if (access.isPresent()) {
+            if (access.get().type() == AccessType.AUTHENTICATED) {
+                return new AuthorizationDecision(true);
+            }
+            return new AuthorizationDecision(hasAuthority(authentication, access.get().permissionCode()));
+        }
 
+        // k có rule & annotation,
+        log.warn("Chưa có api rule hoặc @ApiAccess cho {} {}", request.getMethod(), path);
+        return new AuthorizationDecision(false);
+    }
+
+    private boolean hasAuthority(Authentication authentication, String required) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> Objects.equals(a.getAuthority(), required));
     }
 }

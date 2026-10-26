@@ -38,3 +38,5 @@ app:
     full-name: System Admin
   cors:
     allowed-origins: ${ALLOWED_ORIGINS}
+  cache:
+    permission-ttl-ms: ${PERMISSION_CACHE_TTL_MS}

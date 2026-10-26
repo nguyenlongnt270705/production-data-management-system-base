@@ -31,4 +31,7 @@ public interface PermissionRepository extends JpaRepository<Permission, Long>, J
 
     @Query("select p from Permission p where p.code in :codes")
     List<Permission> findByCodeIn(@Param("codes") Collection<String> codes);
+
+    @Query("select p.code from Role r join r.permissions p where r.id = :roleId")
+    List<String> findCodesByRoleId(@Param("roleId") Long roleId);
 }

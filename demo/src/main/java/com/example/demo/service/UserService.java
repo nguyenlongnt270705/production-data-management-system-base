@@ -18,8 +18,10 @@ import com.example.demo.repository.RoleRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.AuthSessionStore;
 import com.example.demo.security.AuthorityService;
+import com.example.demo.security.PermissionCacheStore;
 import com.example.demo.security.PrivilegeGuard;
 import com.example.demo.util.SecurityUtils;
+import com.example.demo.util.TransactionUtils;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -47,6 +49,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final AuthSessionStore authSessionStore;
+    private final PermissionCacheStore permissionCacheStore;
 
     @Transactional
     public SearchResponse<UserDTO> search(SearchRequest<SearchUserReq> request) {
@@ -170,6 +173,8 @@ public class UserService {
 
         applyRolePermission(user, request.roleIds(), request.permissionIds());
         userRepository.saveAndFlush(user);
+        // xoá cache nếu role đổi
+        TransactionUtils.runAfterCommit(() -> permissionCacheStore.evictUserRoles(id));
         return toDetail(user);
     }
 

@@ -14,7 +14,9 @@ import com.example.demo.exception.AppException;
 import com.example.demo.exception.ErrorMessage;
 import com.example.demo.repository.PermissionRepository;
 import com.example.demo.repository.RoleRepository;
+import com.example.demo.security.PermissionCacheStore;
 import com.example.demo.security.PrivilegeGuard;
+import com.example.demo.util.TransactionUtils;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,6 +39,7 @@ public class RoleService {
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
     private final PrivilegeGuard privilegeGuard;
+    private final PermissionCacheStore permissionCacheStore;
 
     public SearchResponse<RoleDTO> search(SearchRequest<SearchRoleReq> request) {
         SearchRequest<SearchRoleReq> safeRequest = request != null ? request : new SearchRequest<>();
@@ -135,6 +138,8 @@ public class RoleService {
         } catch (DataIntegrityViolationException e) {
             throw AppException.error(ErrorMessage.ROLE_IN_USE, "Role vừa được gán cho người dùng, vui lòng thử lại");
         }
+        // xoá cache nếu role bị xoá
+        TransactionUtils.runAfterCommit(() -> permissionCacheStore.evictRolePermissions(id));
     }
 
     @Transactional
@@ -160,6 +165,8 @@ public class RoleService {
 
         role.getPermissions().clear();
         role.getPermissions().addAll(requested);
+        // xoá cache nếu thay đổi
+        TransactionUtils.runAfterCommit(() -> permissionCacheStore.evictRolePermissions(id));
         return RoleDetailDTO.fromEntity(role);
     }
 
