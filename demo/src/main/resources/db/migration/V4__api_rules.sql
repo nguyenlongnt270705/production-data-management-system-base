@@ -25,7 +25,7 @@ CREATE TABLE api_rules
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4;
 
--- Seed 24 rule: 19 rule tương đương @PreAuthorize hiện tại + 5 rule quản lý rule (locked, không sửa được qua API)
+-- Seed 19 rule: 14 rule tương đương @PreAuthorize hiện tại + 5 rule quản lý rule (locked, không sửa được qua API)
 INSERT INTO api_rules (http_method, path_pattern, permission_id, locked, description, created_by, created_date)
 VALUES
     -- user
@@ -36,12 +36,6 @@ VALUES
     ('POST', '/api/users/{id}/status', (SELECT id FROM permissions WHERE code = 'USER_CHANGE_STATUS'), b'0', 'Đổi trạng thái người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/assign-role-permission', (SELECT id FROM permissions WHERE code = 'USER_ASSIGN_ROLE'), b'0', 'Gán role và permission cho người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/reset-password', (SELECT id FROM permissions WHERE code = 'USER_UPDATE'), b'0', 'Reset mật khẩu người dùng', 'system', UTC_TIMESTAMP(6)),
-    -- company
-    ('POST', '/api/companies/search', (SELECT id FROM permissions WHERE code = 'COMPANY_VIEW'), b'0', 'Tìm kiếm công ty', 'system', UTC_TIMESTAMP(6)),
-    ('GET', '/api/companies/{id}', (SELECT id FROM permissions WHERE code = 'COMPANY_VIEW'), b'0', 'Chi tiết công ty', 'system', UTC_TIMESTAMP(6)),
-    ('POST', '/api/companies/create', (SELECT id FROM permissions WHERE code = 'COMPANY_CREATE'), b'0', 'Tạo công ty', 'system', UTC_TIMESTAMP(6)),
-    ('POST', '/api/companies/{id}', (SELECT id FROM permissions WHERE code = 'COMPANY_UPDATE'), b'0', 'Sửa công ty', 'system', UTC_TIMESTAMP(6)),
-    ('POST', '/api/companies/{id}/status', (SELECT id FROM permissions WHERE code = 'COMPANY_CHANGE_STATUS'), b'0', 'Đổi trạng thái công ty', 'system', UTC_TIMESTAMP(6)),
     -- role
     ('POST', '/api/roles/search', (SELECT id FROM permissions WHERE code = 'ROLE_VIEW'), b'0', 'Tìm kiếm role', 'system', UTC_TIMESTAMP(6)),
     ('GET', '/api/roles/{id}', (SELECT id FROM permissions WHERE code = 'ROLE_VIEW'), b'0', 'Chi tiết role', 'system', UTC_TIMESTAMP(6)),

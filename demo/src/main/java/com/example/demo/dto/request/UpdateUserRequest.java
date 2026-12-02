@@ -6,9 +6,6 @@ import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
 public record UpdateUserRequest(
-        @NotNull(message = "Công ty không được để trống")
-        Long companyId,
-
         @NotBlank(message = "Họ tên không được để trống")
         @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
         String fullName,

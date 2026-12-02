@@ -1,11 +1,9 @@
 package com.example.demo.config;
 
 import com.example.demo.constant.SystemConstants;
-import com.example.demo.entity.Company;
 import com.example.demo.entity.Role;
 import com.example.demo.entity.User;
 import com.example.demo.enums.Status;
-import com.example.demo.repository.CompanyRepository;
 import com.example.demo.repository.RoleRepository;
 import com.example.demo.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +24,6 @@ import java.util.Locale;
 public class DataInitializer {
 
     private final UserRepository userRepository;
-    private final CompanyRepository companyRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -63,12 +60,6 @@ public class DataInitializer {
             existing.setPassword(passwordEncoder.encode(adminPassword));
             changed = true;
         }
-        if (!SystemConstants.HQ_COMPANY_CODE.equals(existing.getCompany().getCode())) {
-            log.warn("System Admin đang thuộc công ty {}, chuyển về công ty {}",
-                    existing.getCompany().getCode(), SystemConstants.HQ_COMPANY_CODE);
-            existing.setCompany(resolveHqCompany());
-            changed = true;
-        }
 
         if (changed) {
             userRepository.saveAndFlush(existing);
@@ -89,11 +80,9 @@ public class DataInitializer {
     }
 
     private void createInitialSystemAdmin(String email) {
-        Company company = resolveHqCompany();
         Role systemAdminRole = resolveSystemAdminRole();
 
         User admin = User.builder()
-                .company(company)
                 .userCode(SystemConstants.SYSTEM_ADMIN_USER_CODE)
                 .email(email)
                 .password(passwordEncoder.encode(adminPassword))
@@ -105,15 +94,6 @@ public class DataInitializer {
         admin.getRoles().add(systemAdminRole);
         userRepository.save(admin);
         log.info("Đã khởi tạo thành công tài khoản System Admin mới: email={}, userCode={}", email, SystemConstants.SYSTEM_ADMIN_USER_CODE);
-    }
-
-    private Company resolveHqCompany() {
-        return companyRepository.findByCode(SystemConstants.HQ_COMPANY_CODE)
-                .orElseGet(() -> companyRepository.save(Company.builder()
-                        .code(SystemConstants.HQ_COMPANY_CODE)
-                        .name(SystemConstants.HQ_COMPANY_NAME)
-                        .address(SystemConstants.HQ_COMPANY_ADDRESS)
-                        .build()));
     }
 
     private Role resolveSystemAdminRole() {

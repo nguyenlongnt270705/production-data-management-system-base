@@ -5,14 +5,12 @@ import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserDetailDTO;
 import com.example.demo.dto.request.*;
 import com.example.demo.dto.response.SearchResponse;
-import com.example.demo.entity.Company;
 import com.example.demo.entity.Permission;
 import com.example.demo.entity.Role;
 import com.example.demo.entity.User;
 import com.example.demo.enums.Status;
 import com.example.demo.exception.AppException;
 import com.example.demo.exception.ErrorMessage;
-import com.example.demo.repository.CompanyRepository;
 import com.example.demo.repository.PermissionRepository;
 import com.example.demo.repository.RoleRepository;
 import com.example.demo.repository.UserRepository;
@@ -45,7 +43,6 @@ public class UserService {
     private final AuthorityService authorityService;
     private final PermissionRepository permissionRepository;
     private final PrivilegeGuard privilegeGuard;
-    private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final AuthSessionStore authSessionStore;
@@ -96,14 +93,11 @@ public class UserService {
         if (userRepository.existsByEmail(email)) {
             throw AppException.error(ErrorMessage.EMAIL_EXISTS);
         }
-        if (userRepository.existsByPhoneNumber(phone)) {
+        if (phone != null && userRepository.existsByPhoneNumber(phone)) {
             throw AppException.error(ErrorMessage.PHONE_EXISTS);
         }
 
-        Company company = findActiveCompany(request.companyId());
-
         User user = User.builder()
-                .company(company)
                 .userCode(userCode)
                 .email(email)
                 .password(passwordEncoder.encode(request.password()))
@@ -133,10 +127,6 @@ public class UserService {
         if (phone != null && userRepository.findByPhoneNumber(phone)
                 .filter(other -> !other.getId().equals(id)).isPresent()) {
             throw AppException.error(ErrorMessage.PHONE_EXISTS);
-        }
-
-        if (!user.getCompany().getId().equals(request.companyId())) {
-            user.setCompany(findActiveCompany(request.companyId()));
         }
 
         user.setFullName(request.fullName().trim());
@@ -263,15 +253,6 @@ public class UserService {
         user.getRevokedPermissions().addAll(revoked);
     }
 
-    private Company findActiveCompany(Long id) {
-        Company company = companyRepository.findById(id)
-                .orElseThrow(() -> AppException.error(ErrorMessage.COMPANY_NOT_FOUND));
-        if (company.getStatus() == Status.INACTIVE) {
-            throw AppException.error(ErrorMessage.BAD_REQUEST, "Công ty đã bị vô hiệu hóa");
-        }
-        return company;
-    }
-
     private UserDetailDTO toDetail(User user) {
         Set<String> codes = authorityService.loadPermissionCodes(user.getId());
         List<PermissionDTO> permissions = codes.isEmpty()
@@ -315,9 +296,6 @@ public class UserService {
                 }
                 if (filter.status() != null) {
                     predicates.add(cb.equal(root.get("status"), filter.status()));
-                }
-                if (StringUtils.hasText(filter.companyName())) {
-                    predicates.add(cb.equal(root.join("company").get("name"), filter.companyName().trim()));
                 }
                 if (filter.roleId() != null) {
                     predicates.add(cb.equal(root.join("roles").get("id"), filter.roleId()));

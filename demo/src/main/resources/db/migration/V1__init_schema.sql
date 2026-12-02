@@ -1,21 +1,4 @@
--- V1: schema ban đầu (6 bảng). Thứ tự: bảng cha trước, bảng trung gian sau cùng.
-
-CREATE TABLE companies
-(
-    id            BIGINT       NOT NULL AUTO_INCREMENT,
-    code          VARCHAR(10)  NOT NULL,
-    name          VARCHAR(150) NOT NULL,
-    address       VARCHAR(255) NOT NULL,
-    description   VARCHAR(500) NULL,
-    status        VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE',
-    created_by    VARCHAR(100) NOT NULL,
-    created_date  DATETIME(6)  NOT NULL,
-    modified_by   VARCHAR(100) NULL,
-    modified_date DATETIME(6)  NULL,
-    PRIMARY KEY (id),
-    CONSTRAINT uk_companies_code UNIQUE (code)
-) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4;
+-- V1: schema ban đầu (5 bảng). Thứ tự: bảng cha trước, bảng trung gian sau cùng.
 
 CREATE TABLE permissions
 (
@@ -50,7 +33,6 @@ CREATE TABLE roles
 CREATE TABLE users
 (
     id            BIGINT       NOT NULL AUTO_INCREMENT,
-    company_id    BIGINT       NOT NULL,
     user_code     VARCHAR(20)  NOT NULL,
     password      VARCHAR(100) NOT NULL,
     full_name     VARCHAR(100) NOT NULL,
@@ -66,9 +48,7 @@ CREATE TABLE users
     PRIMARY KEY (id),
     CONSTRAINT uk_users_user_code UNIQUE (user_code),
     CONSTRAINT uk_users_email UNIQUE (email),
-    CONSTRAINT uk_users_phone_number UNIQUE (phone_number),
-    KEY idx_users_company_id (company_id),
-    CONSTRAINT fk_users_company FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE RESTRICT
+    CONSTRAINT uk_users_phone_number UNIQUE (phone_number)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4;
 

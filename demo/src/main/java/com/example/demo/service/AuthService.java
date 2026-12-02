@@ -55,9 +55,6 @@ public class AuthService {
         if (user.getStatus() == Status.INACTIVE) {
             throw AppException.error(ErrorMessage.ACCOUNT_INACTIVE);
         }
-        if (user.getCompany().getStatus() == Status.INACTIVE) {
-            throw AppException.error(ErrorMessage.COMPANY_INACTIVE);
-        }
 
         // start session
         String sid = authSessionStore.startSession(user.getId());
@@ -95,15 +92,12 @@ public class AuthService {
 
         }
 
-        User user = userRepository.findWithCompanyById(entry.userId())
+        User user = userRepository.findById(entry.userId())
                 .orElseThrow(() -> AppException.error(ErrorMessage.INVALID_REFRESH_TOKEN));
 
         try {
             if (user.getStatus() == Status.INACTIVE) {
                 throw AppException.error(ErrorMessage.ACCOUNT_INACTIVE);
-            }
-            if (user.getCompany().getStatus() == Status.INACTIVE) {
-                throw AppException.error(ErrorMessage.COMPANY_INACTIVE);
             }
         } catch (AppException e) {
             authSessionStore.deleteSession(user.getId());

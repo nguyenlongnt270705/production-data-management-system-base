@@ -35,15 +35,12 @@ public class PermissionJwtAuthenticationConverter implements Converter<Jwt, Abst
 
         checkSession(userId, jwt.getClaimAsString("sid"));
 
-        User user = userRepository.findWithCompanyById(userId)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new InvalidBearerTokenException("Token không hợp lệ"));
 
         // xoá token user inactive không đợi token hết hạn
         if (user.getStatus() == Status.INACTIVE) {
             throw new InvalidBearerTokenException("Tài khoản đã bị vô hiệu hóa");
-        }
-        if (user.getCompany().getStatus() == Status.INACTIVE) {
-            throw new InvalidBearerTokenException("Công ty đã bị vô hiệu hoá");
         }
 
         Set<GrantedAuthority> authorities = authorityService.loadAuthorities(userId);

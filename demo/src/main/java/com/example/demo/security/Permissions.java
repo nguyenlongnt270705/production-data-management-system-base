@@ -4,11 +4,6 @@ import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public final class Permissions {
-    public static final String COMPANY_VIEW = "COMPANY_VIEW";
-    public static final String COMPANY_CREATE = "COMPANY_CREATE";
-    public static final String COMPANY_UPDATE = "COMPANY_UPDATE";
-    public static final String COMPANY_CHANGE_STATUS = "COMPANY_CHANGE_STATUS";
-
     public static final String USER_VIEW = "USER_VIEW";
     public static final String USER_CREATE = "USER_CREATE";
     public static final String USER_UPDATE = "USER_UPDATE";

@@ -7,9 +7,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record CreateUserRequest(
-        @NotNull(message = "Công ty không được để trống")
-        Long companyId,
-
         @NotBlank(message = "Mã người dùng không được để trống")
         @Size(max = 20, message = "Mã người dùng tối đa 20 ký tự")
         String userCode,

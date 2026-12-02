@@ -6,6 +6,5 @@ public record SearchUserReq(String userCode,
                             String fullName,
                             String email,
                             Status status,
-                            String companyName,
                             Long roleId) {
 }

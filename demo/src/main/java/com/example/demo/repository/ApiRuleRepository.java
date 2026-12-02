@@ -17,8 +17,7 @@ public interface ApiRuleRepository extends JpaRepository<ApiRule, Long>, JpaSpec
     List<ApiRule> findAllWithPermission();
 
     // Tìm rule theo method + path
-    @Query("select r from ApiRule r where r.httpMethod = :method and r.pathPattern = :path")
-    Optional<ApiRule> findByMethodAndPath(@Param("method") String method, @Param("path") String path);
+    Optional<ApiRule> findByHttpMethodAndPathPattern(String httpMethod, String pathPattern);
 
     // tìm rule kèm permission
     @Query("select r from ApiRule r join fetch r.permission where r.id = :id")

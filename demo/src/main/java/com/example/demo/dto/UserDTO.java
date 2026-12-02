@@ -25,11 +25,7 @@ public class UserDTO {
     private String address;
     private LocalDate dateOfBirth;
     private Status status;
-    private CompanyInfo company;
     private List<RoleInfo> roles;
-
-    public record CompanyInfo(Long id, String code, String name) {
-    }
 
     public record RoleInfo(Long id, String name) {
     }
@@ -52,8 +48,6 @@ public class UserDTO {
         this.address = entity.getAddress();
         this.dateOfBirth = entity.getDateOfBirth();
         this.status = entity.getStatus();
-        this.company = new CompanyInfo(entity.getCompany().getId(),
-                entity.getCompany().getCode(), entity.getCompany().getName());
         this.roles = entity.getRoles().stream()
                 .sorted(Comparator.comparing(Role::getName))
                 .map(role -> new RoleInfo(role.getId(), role.getName()))

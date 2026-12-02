@@ -28,10 +28,6 @@ public class User extends AbstractAuditingEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "company_id", nullable = false)
-    private Company company;
-
     @Column(name = "user_code", nullable = false, unique = true, updatable = false, length = 20)
     private String userCode;
 

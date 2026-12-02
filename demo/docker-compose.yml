@@ -1,21 +1,21 @@
-name: user-management
+name: production-data-management-system
 
 services:
   mysql:
     image: mysql:8.0
-    container_name: mysql_user_management
+    container_name: mysql_production_data_management_system
     restart: always
     ports:
       - "3306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
-      MYSQL_DATABASE: UserManagement
+      MYSQL_DATABASE: ProductionDataManagementSystem
     volumes:
       - mysql_data:/var/lib/mysql
 
   redis:
     image: redis:7-alpine
-    container_name: redis_user_management
+    container_name: redis_production_data_management_system0
     restart: always
     ports:
       - "6379:6379"

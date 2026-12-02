@@ -1,7 +1,5 @@
 package com.example.demo.security;
 
-import com.example.demo.constant.SystemConstants;
-import com.example.demo.entity.Company;
 import com.example.demo.entity.Role;
 import com.example.demo.entity.User;
 import com.example.demo.enums.Status;
@@ -60,22 +58,6 @@ public class PrivilegeGuard {
     public void assertNotSystemAdminUser(User target) {
         if (userRepository.isSystemAdmin(target.getId())) {
             throw AppException.error(ErrorMessage.SYSTEM_ADMIN_ACCESS_PROTECTED);
-        }
-    }
-
-    // cấm inactive công ty cha và công ty ng tạo
-    public void assertCanChangeCompanyStatus(Company company, Status newStatus) {
-        if (newStatus != Status.INACTIVE) {
-            return;
-        }
-        if (SystemConstants.HQ_COMPANY_CODE.equals(company.getCode())) {
-            throw AppException.error(ErrorMessage.HQ_COMPANY_PROTECTED);
-        }
-        Long callerCompanyId = userRepository.findWithCompanyById(SecurityUtils.getCurrentUserId())
-                .map(user -> user.getCompany().getId())
-                .orElse(null);
-        if (company.getId().equals(callerCompanyId)) {
-            throw AppException.error(ErrorMessage.OWN_COMPANY_PROTECTED);
         }
     }
 

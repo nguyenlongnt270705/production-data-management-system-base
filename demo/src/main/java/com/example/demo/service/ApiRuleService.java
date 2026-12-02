@@ -79,7 +79,7 @@ public class ApiRuleService {
 
         validatePath(path);
 
-        if (apiRuleRepository.findByMethodAndPath(method, path).isPresent()) {
+        if (apiRuleRepository.findByHttpMethodAndPathPattern(method, path).isPresent()) {
             throw AppException.error(ErrorMessage.API_RULE_EXISTS);
         }
 
@@ -107,7 +107,7 @@ public class ApiRuleService {
         validatePath(path);
 
         // check trùng rule
-        if (apiRuleRepository.findByMethodAndPath(method, path).
+        if (apiRuleRepository.findByHttpMethodAndPathPattern(method, path).
                 filter(other -> !other.getId().equals(id)).isPresent()) {
             throw AppException.error(ErrorMessage.API_RULE_EXISTS);
         }
