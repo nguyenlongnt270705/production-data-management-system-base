@@ -301,7 +301,9 @@ public class UserService {
                     predicates.add(cb.equal(root.get("userCode"), normalizeUserCode(filter.userCode())));
                 }
                 if (StringUtils.hasText(filter.fullName())) {
-                    predicates.add(cb.equal(root.get("fullName"), filter.fullName().trim()));
+                    predicates.add(cb.like(
+                            cb.lower(root.get("fullName")),
+                            "%" + filter.fullName().trim().toLowerCase() + "%"));
                 }
                 if (StringUtils.hasText(filter.email())) {
                     predicates.add(cb.equal(root.get("email"), normalizeEmail(filter.email())));

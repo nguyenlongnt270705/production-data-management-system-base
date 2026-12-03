@@ -24,12 +24,14 @@ public record CreateUserRequest(
         @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
         String fullName,
 
+        @NotBlank(message = "Số điện thoại không được để trống")
         @Pattern(regexp = ValidationPatterns.PHONE, message = "Số điện thoại gồm 10 chữ số và bắt đầu bằng 0")
         String phoneNumber,
 
         @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
         String address,
 
+        @NotNull(message = "Ngày sinh không được để trống")
         @Past(message = "Ngày sinh phải ở quá khứ")
         LocalDate dateOfBirth,
 
