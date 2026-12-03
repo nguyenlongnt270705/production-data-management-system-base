@@ -18,6 +18,7 @@ import com.example.demo.security.AuthSessionStore;
 import com.example.demo.security.AuthorityService;
 import com.example.demo.security.PermissionCacheStore;
 import com.example.demo.security.PrivilegeGuard;
+import com.example.demo.security.UserProfileCacheStore;
 import com.example.demo.util.SecurityUtils;
 import com.example.demo.util.TransactionUtils;
 import jakarta.persistence.criteria.Predicate;
@@ -47,6 +48,7 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final AuthSessionStore authSessionStore;
     private final PermissionCacheStore permissionCacheStore;
+    private final UserProfileCacheStore userProfileCacheStore;
 
     @Transactional
     public SearchResponse<UserDTO> search(SearchRequest<SearchUserReq> request) {
@@ -134,6 +136,7 @@ public class UserService {
         user.setAddress(request.address());
         user.setDateOfBirth(request.dateOfBirth());
         userRepository.saveAndFlush(user);
+        TransactionUtils.runAfterCommit(() -> userProfileCacheStore.evict(id));
         return toDetail(user);
     }
 
@@ -150,6 +153,7 @@ public class UserService {
             authSessionStore.deleteSession(user.getId());
         }
 
+        TransactionUtils.runAfterCommit(() -> userProfileCacheStore.evict(id));
         return UserDTO.fromEntity(user);
     }
 
@@ -164,7 +168,10 @@ public class UserService {
         applyRolePermission(user, request.roleIds(), request.permissionIds());
         userRepository.saveAndFlush(user);
         // xoá cache nếu role đổi
-        TransactionUtils.runAfterCommit(() -> permissionCacheStore.evictUserRoles(id));
+        TransactionUtils.runAfterCommit(() -> {
+            permissionCacheStore.evictUserRoles(id);
+            userProfileCacheStore.evict(id);
+        });
         return toDetail(user);
     }
 
@@ -181,7 +188,12 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserDetailDTO getProfile() {
-        return toDetail(findDetail(SecurityUtils.getCurrentUserId()));
+        Long userId = SecurityUtils.getCurrentUserId();
+        return userProfileCacheStore.get(userId).orElseGet(() -> {
+            UserDetailDTO profile = toDetail(findDetail(userId));
+            userProfileCacheStore.put(userId, profile);
+            return profile;
+        });
     }
 
     @Transactional

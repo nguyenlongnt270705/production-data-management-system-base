@@ -17,4 +17,6 @@ public final class Permissions {
     public static final String ROLE_ASSIGN_PERMISSION = "ROLE_ASSIGN_PERMISSION";
 
     public static final String PERMISSION_VIEW = "PERMISSION_VIEW";
+
+    public static final String SESSION_CREATE = "SESSION_CREATE";
 }

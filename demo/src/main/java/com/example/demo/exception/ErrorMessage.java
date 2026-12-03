@@ -37,6 +37,8 @@ public enum ErrorMessage {
     API_RULE_LOCKED(403, "API_RULE_LOCKED", "Rule đã bị khóa, không thể sửa hoặc xóa"),
     API_RULE_PATH_RESERVED(400, "API_RULE_PATH_RESERVED", "Không được cấu hình rule cho path quản lý rule hoặc path auth"),
     API_RULE_PATH_INVALID(400, "API_RULE_PATH_INVALID", "Path không hợp lệ"),
+    SESSION_LINE_INVALID(400, "SESSION_LINE_INVALID", "Line không thuộc loại sản xuất đã chọn"),
+    SESSION_PROCESS_DUPLICATE(400, "SESSION_PROCESS_DUPLICATE", "Công đoạn bị trùng trong session"),
 
 
     ;
