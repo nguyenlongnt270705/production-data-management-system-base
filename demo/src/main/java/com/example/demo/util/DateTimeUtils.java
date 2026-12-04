@@ -47,4 +47,22 @@ public final class DateTimeUtils {
         }
         return DATE_TIME_FORMAT.format(instant);
     }
+
+    /** Parse {@code dd/MM/yyyy} hoặc {@code yyyy-MM-dd}. */
+    public static LocalDate parseDate(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String value = text.trim();
+        try {
+            return LocalDate.parse(value, LOCAL_DATE_FORMAT);
+        } catch (Exception ignored) {
+            // fall through
+        }
+        try {
+            return LocalDate.parse(value, DateTimeFormatter.ISO_LOCAL_DATE);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Ngày không đúng định dạng dd/MM/yyyy");
+        }
+    }
 }

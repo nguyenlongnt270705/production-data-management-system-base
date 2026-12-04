@@ -6,6 +6,8 @@ import com.example.demo.dto.request.*;
 import com.example.demo.dto.response.ApiResponse;
 import com.example.demo.dto.response.ExportResponse;
 import com.example.demo.dto.response.SearchResponse;
+import com.example.demo.excel.ImportExcelResult;
+import com.example.demo.excel.ImportUserDTO;
 import com.example.demo.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -92,5 +94,16 @@ public class UserController {
     ) {
         ExportResponse content = userService.export(request);
         return ResponseEntity.ok(ApiResponse.success(content));
+    }
+
+    @GetMapping("/import/template")
+    public ResponseEntity<ApiResponse<ExportResponse>> downloadImportTemplate() {
+        return ResponseEntity.ok(ApiResponse.success(userService.downloadImportTemplate()));
+    }
+
+    @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<ImportExcelResult<ImportUserDTO>>> importUser(
+            @RequestPart("file") MultipartFile file) {
+        return ResponseEntity.ok(ApiResponse.success(userService.importUser(file)));
     }
 }

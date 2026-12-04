@@ -46,6 +46,7 @@ public enum ErrorMessage {
     SESSION_PROCESS_DUPLICATE(400, "SESSION_PROCESS_DUPLICATE", "Công đoạn bị trùng trong phiên sản xuất"),
     STORAGE_ERROR(500, "STORAGE_ERROR", "Lỗi lưu trữ tệp"),
     AVATAR_INVALID(400, "AVATAR_INVALID", "Ảnh đại diện không hợp lệ"),
+    IMPORT_EXCEL_ERROR(400, "IMPORT_EXCEL_ERROR", "Lỗi import Excel"),
 
     ;
 

@@ -11,6 +11,9 @@ import com.example.demo.entity.Role;
 import com.example.demo.entity.User;
 import com.example.demo.enums.Status;
 import com.example.demo.excel.ExcelUtils;
+import com.example.demo.excel.ImportExcelResult;
+import com.example.demo.excel.ImportUserDTO;
+import com.example.demo.excel.RowData;
 import com.example.demo.excel.RowHeader;
 import com.example.demo.exception.AppException;
 import com.example.demo.exception.ErrorMessage;
@@ -22,6 +25,8 @@ import com.example.demo.util.DateTimeUtils;
 import com.example.demo.util.SecurityUtils;
 import com.example.demo.util.TransactionUtils;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -36,8 +41,10 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -53,6 +60,7 @@ public class UserService {
     private final PermissionCacheStore permissionCacheStore;
     private final UserProfileCacheStore userProfileCacheStore;
     private final MinioService minioService;
+    private final Validator validator;
 
     @Transactional
     public SearchResponse<UserDTO> search(SearchRequest<SearchUserReq> request) {
@@ -228,6 +236,12 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserDetailDTO getProfile() {
         Long userId = SecurityUtils.getCurrentUserId();
+        // SA luôn build lại: cache Redis có thể thiếu permission mới (API_RULE_*, …)
+        if (userRepository.isSystemAdmin(userId)) {
+            UserDetailDTO profile = toDetail(findDetail(userId));
+            userProfileCacheStore.put(userId, profile);
+            return profile;
+        }
         return userProfileCacheStore.get(userId).orElseGet(() -> {
             UserDetailDTO profile = toDetail(findDetail(userId));
             userProfileCacheStore.put(userId, profile);
@@ -328,6 +342,195 @@ public class UserService {
                 .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                 .content(base64Content)
                 .build();
+    }
+
+    /** Template Excel import (có cột mật khẩu). Không đụng export. */
+    @Transactional(readOnly = true)
+    public ExportResponse downloadImportTemplate() {
+        List<RowHeader> headers = importUserHeaders();
+        String fileName = "import_user_template.xlsx";
+        String base64Content = Base64.getEncoder().encodeToString(
+                ExcelUtils.buildExcelFile("User Accounts", headers, List.of()));
+        return ExportResponse.builder()
+                .fileName(fileName)
+                .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .content(base64Content)
+                .build();
+    }
+
+    @Transactional
+    public ImportExcelResult<ImportUserDTO> importUser(MultipartFile file) {
+        privilegeGuard.assertHasAssignPermission();
+
+        List<RowHeader> rowHeaders = importUserHeaders();
+
+        ImportExcelResult<ImportUserDTO> result = new ImportExcelResult<>();
+        result.getHeaders().addAll(rowHeaders);
+
+        List<ImportUserDTO> fileData = ExcelUtils.readFileExcel(file, rowHeaders).stream()
+                .map(ImportUserDTO::fromExcelData)
+                .toList();
+
+        Set<String> seenCodes = new HashSet<>();
+        Set<String> seenEmails = new HashSet<>();
+        Set<String> seenPhones = new HashSet<>();
+
+        IntStream.range(0, fileData.size()).forEach(i -> {
+            ImportUserDTO dto = fileData.get(i);
+            RowData<ImportUserDTO> rowError = new RowData<>(dto);
+
+            for (ConstraintViolation<ImportUserDTO> v : validator.validate(dto)) {
+                rowError.addFieldError(v.getPropertyPath().toString(), v.getMessage());
+            }
+
+            String userCode = StringUtils.hasText(dto.getUserCode()) ? normalizeUserCode(dto.getUserCode()) : "";
+            String email = StringUtils.hasText(dto.getEmail()) ? normalizeEmail(dto.getEmail()) : "";
+            String phone = StringUtils.hasText(dto.getPhoneNumber()) ? dto.getPhoneNumber().trim() : "";
+
+            if (StringUtils.hasText(userCode) && !seenCodes.add(userCode)) {
+                rowError.addFieldError("userCode", "Trùng mã người dùng trong file");
+            }
+            if (StringUtils.hasText(email) && !seenEmails.add(email)) {
+                rowError.addFieldError("email", "Trùng email trong file");
+            }
+            if (StringUtils.hasText(phone) && !seenPhones.add(phone)) {
+                rowError.addFieldError("phoneNumber", "Trùng số điện thoại trong file");
+            }
+
+            if (StringUtils.hasText(dto.getDateOfBirth()) && !rowError.getFieldErrors().containsKey("dateOfBirth")) {
+                try {
+                    LocalDate dob = DateTimeUtils.parseDate(dto.getDateOfBirth());
+                    if (dob == null || !dob.isBefore(LocalDate.now())) {
+                        rowError.addFieldError("dateOfBirth", "Ngày sinh phải ở quá khứ");
+                    }
+                } catch (IllegalArgumentException e) {
+                    rowError.addFieldError("dateOfBirth", e.getMessage());
+                }
+            }
+
+            if (StringUtils.hasText(dto.getStatus()) && parseImportStatus(dto.getStatus()) == null) {
+                rowError.addFieldError("status", "Trạng thái phải là ACTIVE hoặc INACTIVE");
+            }
+
+            List<String> roleNames = splitCsv(dto.getRoles());
+            if (StringUtils.hasText(dto.getRoles()) && roleNames.isEmpty()) {
+                rowError.addFieldError("roles", "Vai trò không hợp lệ");
+            }
+            for (String name : roleNames) {
+                if (roleRepository.findByName(name).isEmpty()) {
+                    rowError.addFieldError("roles", "Vai trò không tồn tại: " + name);
+                    break;
+                }
+            }
+
+            List<String> permissionCodes = splitCsv(dto.getPermissions());
+            if (StringUtils.hasText(dto.getPermissions()) && permissionCodes.isEmpty()) {
+                rowError.addFieldError("permissions", "Quyền không hợp lệ");
+            } else if (!permissionCodes.isEmpty()) {
+                Set<String> found = permissionRepository.findByCodeIn(permissionCodes).stream()
+                        .map(Permission::getCode)
+                        .collect(Collectors.toSet());
+                for (String code : permissionCodes) {
+                    if (!found.contains(code)) {
+                        rowError.addFieldError("permissions", "Quyền không tồn tại: " + code);
+                        break;
+                    }
+                }
+            }
+
+            if (rowError.hasErrors()) {
+                result.getRows().add(rowError);
+            }
+        });
+
+        if (result.isHasErrors()) {
+            return result;
+        }
+
+        List<User> toSave = new ArrayList<>();
+        int skipped = 0;
+        for (ImportUserDTO dto : fileData) {
+            String userCode = normalizeUserCode(dto.getUserCode());
+            String email = normalizeEmail(dto.getEmail());
+            String phone = dto.getPhoneNumber().trim();
+            if (userRepository.existsByUserCode(userCode)
+                    || userRepository.existsByEmail(email)
+                    || userRepository.existsByPhoneNumber(phone)) {
+                skipped++;
+                continue;
+            }
+
+            List<String> roleNames = splitCsv(dto.getRoles());
+            List<Long> roleIds = roleNames.stream()
+                    .map(name -> roleRepository.findByName(name).orElseThrow().getId())
+                    .toList();
+            List<Long> permissionIds = permissionRepository.findByCodeIn(splitCsv(dto.getPermissions())).stream()
+                    .map(Permission::getId)
+                    .toList();
+
+            User user = User.builder()
+                    .userCode(userCode)
+                    .email(email)
+                    .password(passwordEncoder.encode(dto.getPassword()))
+                    .fullName(dto.getFullName().trim())
+                    .phoneNumber(phone)
+                    .address(StringUtils.hasText(dto.getAddress()) ? dto.getAddress().trim() : null)
+                    .dateOfBirth(DateTimeUtils.parseDate(dto.getDateOfBirth()))
+                    .status(parseImportStatus(dto.getStatus()))
+                    .build();
+            applyRolePermission(user, roleIds, permissionIds);
+            toSave.add(user);
+        }
+
+        if (!toSave.isEmpty()) {
+            userRepository.saveAll(toSave);
+        }
+        result.setSuccess(toSave.size());
+        result.setSkipped(skipped);
+        return result;
+    }
+
+    private static List<RowHeader> importUserHeaders() {
+        return List.of(
+                new RowHeader("Mã người dùng", "userCode", 1),
+                new RowHeader("Họ và tên", "fullName", 2),
+                new RowHeader("Email", "email", 3),
+                new RowHeader("Số điện thoại", "phoneNumber", 4),
+                new RowHeader("Địa chỉ", "address", 5),
+                new RowHeader("Ngày sinh", "dateOfBirth", 6),
+                new RowHeader("Trạng thái", "status", 7),
+                new RowHeader("Vai trò", "roles", 8),
+                new RowHeader("Quyền", "permissions", 9),
+                new RowHeader("Mật khẩu", "password", 10));
+    }
+
+    private static List<String> splitCsv(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return List.of();
+        }
+        return Arrays.stream(raw.split("[,;]"))
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .toList();
+    }
+
+    private static Status parseImportStatus(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return null;
+        }
+        String value = raw.trim();
+        if ("ACTIVE".equalsIgnoreCase(value) || "Hoạt động".equalsIgnoreCase(value)) {
+            return Status.ACTIVE;
+        }
+        if ("INACTIVE".equalsIgnoreCase(value) || "Ngừng hoạt động".equalsIgnoreCase(value)) {
+            return Status.INACTIVE;
+        }
+        try {
+            return Status.valueOf(value.toUpperCase(Locale.ROOT));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private Specification<User> specificationForExport(ExportUserReq request) {
