@@ -25,7 +25,7 @@ CREATE TABLE api_rules
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4;
 
--- Seed 19 rule: 14 rule tương đương @PreAuthorize hiện tại + 5 rule quản lý rule (locked, không sửa được qua API)
+-- Seed rule: user/role/permission + quản lý rule (locked)
 INSERT INTO api_rules (http_method, path_pattern, permission_id, locked, description, created_by, created_date)
 VALUES
     -- user
@@ -37,6 +37,7 @@ VALUES
     ('POST', '/api/users/{id}/assign-role-permission', (SELECT id FROM permissions WHERE code = 'USER_ASSIGN_ROLE'), b'0', 'Gán role và permission cho người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/reset-password', (SELECT id FROM permissions WHERE code = 'USER_UPDATE'), b'0', 'Reset mật khẩu người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/avatar', (SELECT id FROM permissions WHERE code = 'USER_UPDATE'), b'0', 'Upload ảnh đại diện người dùng', 'system', UTC_TIMESTAMP(6)),
+    ('DELETE', '/api/users/{id}', (SELECT id FROM permissions WHERE code = 'USER_DELETE'), b'0', 'Xóa người dùng', 'system', UTC_TIMESTAMP(6)),
     -- role
     ('POST', '/api/roles/search', (SELECT id FROM permissions WHERE code = 'ROLE_VIEW'), b'0', 'Tìm kiếm role', 'system', UTC_TIMESTAMP(6)),
     ('GET', '/api/roles/{id}', (SELECT id FROM permissions WHERE code = 'ROLE_VIEW'), b'0', 'Chi tiết role', 'system', UTC_TIMESTAMP(6)),

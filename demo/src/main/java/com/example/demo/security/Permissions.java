@@ -9,6 +9,7 @@ public final class Permissions {
     public static final String USER_UPDATE = "USER_UPDATE";
     public static final String USER_CHANGE_STATUS = "USER_CHANGE_STATUS";
     public static final String USER_ASSIGN_ROLE = "USER_ASSIGN_ROLE";
+    public static final String USER_DELETE = "USER_DELETE";
 
     public static final String ROLE_VIEW = "ROLE_VIEW";
     public static final String ROLE_CREATE = "ROLE_CREATE";

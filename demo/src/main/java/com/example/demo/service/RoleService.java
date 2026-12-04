@@ -133,6 +133,7 @@ public class RoleService {
                     "Vai trò đang được " + userCount + " người dùng sử dụng.");
         }
         try {
+            role.getPermissions().clear();
             roleRepository.delete(role);
             roleRepository.flush();
         } catch (DataIntegrityViolationException e) {

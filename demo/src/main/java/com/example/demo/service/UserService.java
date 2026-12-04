@@ -234,6 +234,34 @@ public class UserService {
     }
 
     @Transactional
+    public void delete(Long id) {
+        User user = findDetail(id);
+        if (user.getId().equals(SecurityUtils.getCurrentUserId())) {
+            throw AppException.error(ErrorMessage.CANNOT_DELETE_SELF);
+        }
+        if (userRepository.isSystemAdmin(user.getId())) {
+            throw AppException.error(ErrorMessage.SYSTEM_ADMIN_DELETE_PROTECTED);
+        }
+        privilegeGuard.assertCanManageUser(user);
+
+        String avatarKey = user.getAvatarObjectKey();
+        user.getRoles().clear();
+        user.getGrantedPermissions().clear();
+        user.getRevokedPermissions().clear();
+        userRepository.delete(user);
+        userRepository.flush();
+
+        authSessionStore.deleteSession(id);
+        TransactionUtils.runAfterCommit(() -> {
+            permissionCacheStore.evictUserRoles(id);
+            userProfileCacheStore.evict(id);
+            if (StringUtils.hasText(avatarKey)) {
+                minioService.deleteByObjectKey(avatarKey);
+            }
+        });
+    }
+
+    @Transactional
     public void changeMyPassword(ChangePasswordRequest request) {
         User user = userRepository.findById(SecurityUtils.getCurrentUserId())
                 .orElseThrow(() -> AppException.error(ErrorMessage.USER_NOT_FOUND));

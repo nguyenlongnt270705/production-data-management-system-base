@@ -8,13 +8,11 @@ import com.example.demo.dto.request.SearchRequest;
 import com.example.demo.dto.request.SearchRoleReq;
 import com.example.demo.dto.response.ApiResponse;
 import com.example.demo.dto.response.SearchResponse;
-import com.example.demo.security.Permissions;
 import com.example.demo.service.RoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController

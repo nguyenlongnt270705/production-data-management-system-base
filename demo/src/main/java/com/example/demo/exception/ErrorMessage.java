@@ -18,6 +18,8 @@ public enum ErrorMessage {
     SYSTEM_ROLE_ASSIGN_FORBIDDEN(403, "SYSTEM_ROLE_ASSIGN_FORBIDDEN", "Không thể gán vai trò quản trị hệ thống cho người dùng"),
     SYSTEM_ADMIN_PROTECTED(403, "SYSTEM_ADMIN_PROTECTED", "Không thể vô hiệu hóa tài khoản quản trị hệ thống"),
     CANNOT_DEACTIVATE_SELF(403, "CANNOT_DEACTIVATE_SELF", "Không thể tự vô hiệu hóa tài khoản của chính mình"),
+    CANNOT_DELETE_SELF(403, "CANNOT_DELETE_SELF", "Không thể tự xóa tài khoản của chính mình"),
+    SYSTEM_ADMIN_DELETE_PROTECTED(403, "SYSTEM_ADMIN_DELETE_PROTECTED", "Không thể xóa tài khoản quản trị hệ thống"),
     USER_OUT_OF_SCOPE(403, "USER_OUT_OF_SCOPE", "Bạn không đủ quyền để thao tác với người dùng này"),
     ROLE_NOT_FOUND(404, "ROLE_NOT_FOUND", "Không tìm thấy vai trò"),
     ROLE_NAME_EXISTS(409, "ROLE_NAME_EXISTS", "Tên vai trò đã tồn tại"),
