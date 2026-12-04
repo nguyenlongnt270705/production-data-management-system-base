@@ -4,6 +4,7 @@ import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserDetailDTO;
 import com.example.demo.dto.request.*;
 import com.example.demo.dto.response.ApiResponse;
+import com.example.demo.dto.response.ExportResponse;
 import com.example.demo.dto.response.SearchResponse;
 import com.example.demo.service.UserService;
 import jakarta.validation.Valid;
@@ -11,15 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
@@ -57,7 +50,9 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(userService.update(id, request)));
     }
 
-    /** Sửa thông tin + avatar trong 1 request (tránh gọi /avatar trùng response). */
+    /**
+     * Sửa thông tin + avatar trong 1 request (tránh gọi /avatar trùng response).
+     */
     @PostMapping(path = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<UserDetailDTO>> updateWithAvatar(
             @PathVariable Long id,
@@ -89,5 +84,13 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserDetailDTO>> uploadAvatar(
             @PathVariable Long id, @RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(ApiResponse.success(userService.uploadAvatar(id, file)));
+    }
+
+    @PostMapping("/export")
+    public ResponseEntity<ApiResponse<ExportResponse>> exportUsers(
+            @RequestBody(required = false) ExportUserReq request
+    ) {
+        ExportResponse content = userService.export(request);
+        return ResponseEntity.ok(ApiResponse.success(content));
     }
 }

@@ -31,6 +31,7 @@ VALUES
     -- user
     ('POST', '/api/users/search', (SELECT id FROM permissions WHERE code = 'USER_VIEW'), b'0', 'Tìm kiếm người dùng', 'system', UTC_TIMESTAMP(6)),
     ('GET', '/api/users/{id}', (SELECT id FROM permissions WHERE code = 'USER_VIEW'), b'0', 'Chi tiết người dùng', 'system', UTC_TIMESTAMP(6)),
+    ('POST', '/api/users/export', (SELECT id FROM permissions WHERE code = 'USER_VIEW'), b'0', 'Xuất Excel người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/create', (SELECT id FROM permissions WHERE code = 'USER_CREATE'), b'0', 'Tạo người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}', (SELECT id FROM permissions WHERE code = 'USER_UPDATE'), b'0', 'Sửa người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/status', (SELECT id FROM permissions WHERE code = 'USER_CHANGE_STATUS'), b'0', 'Đổi trạng thái người dùng', 'system', UTC_TIMESTAMP(6)),

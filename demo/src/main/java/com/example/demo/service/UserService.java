@@ -4,21 +4,21 @@ import com.example.demo.dto.PermissionDTO;
 import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserDetailDTO;
 import com.example.demo.dto.request.*;
+import com.example.demo.dto.response.ExportResponse;
 import com.example.demo.dto.response.SearchResponse;
 import com.example.demo.entity.Permission;
 import com.example.demo.entity.Role;
 import com.example.demo.entity.User;
 import com.example.demo.enums.Status;
+import com.example.demo.excel.ExcelUtils;
+import com.example.demo.excel.RowHeader;
 import com.example.demo.exception.AppException;
 import com.example.demo.exception.ErrorMessage;
 import com.example.demo.repository.PermissionRepository;
 import com.example.demo.repository.RoleRepository;
 import com.example.demo.repository.UserRepository;
-import com.example.demo.security.AuthSessionStore;
-import com.example.demo.security.AuthorityService;
-import com.example.demo.security.PermissionCacheStore;
-import com.example.demo.security.PrivilegeGuard;
-import com.example.demo.security.UserProfileCacheStore;
+import com.example.demo.security.*;
+import com.example.demo.util.DateTimeUtils;
 import com.example.demo.util.SecurityUtils;
 import com.example.demo.util.TransactionUtils;
 import jakarta.persistence.criteria.Predicate;
@@ -35,7 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -278,6 +280,83 @@ public class UserService {
         userRepository.save(user);
 
         authSessionStore.deleteSession(user.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public ExportResponse export(ExportUserReq request) {
+        List<RowHeader> headers = List.of(
+                new RowHeader("Mã người dùng", "userCode", 1),
+                new RowHeader("Họ và tên", "fullName", 2),
+                new RowHeader("Email", "email", 3),
+                new RowHeader("Số điện thoại", "phoneNumber", 4),
+                new RowHeader("Địa chỉ", "address", 5),
+                new RowHeader("Ngày sinh", "dateOfBirth", 6),
+                new RowHeader("Trạng thái", "status", 7),
+                new RowHeader("Vai trò", "roles", 8),
+                new RowHeader("Quyền", "permissions", 9));
+
+        List<User> entities;
+        if (request != null && request.userIds() != null && !request.userIds().isEmpty()) {
+            entities = userRepository.findAllById(request.userIds());
+        } else {
+            entities = userRepository.findAll(this.specificationForExport(request));
+        }
+        List<Map<String, String>> data = entities.stream()
+                .map(entity -> {
+                    Map<String, String> row = new HashMap<>();
+                    row.put("userCode", entity.getUserCode());
+                    row.put("fullName", entity.getFullName());
+                    row.put("email", entity.getEmail());
+                    row.put("phoneNumber", entity.getPhoneNumber());
+                    row.put("address", entity.getAddress());
+                    row.put("dateOfBirth", DateTimeUtils.formatDate(entity.getDateOfBirth()));
+                    row.put("status", entity.getStatus() != null ? entity.getStatus().name() : "");
+                    row.put("roles", entity.getRoles().stream()
+                            .map(Role::getName)
+                            .collect(Collectors.joining(", ")));
+                    row.put("permissions", authorityService.loadPermissionCodes(entity.getId()).stream()
+                            .sorted()
+                            .collect(Collectors.joining(", ")));
+                    return row;
+                })
+                .toList();
+        String fileName = "export_user_account_" + DateTimeUtils.formatDateTime(Instant.now()) + ".xlsx";
+        String base64Content = Base64.getEncoder().encodeToString(ExcelUtils.buildExcelFile("User Accounts",
+                headers, data));
+        return ExportResponse.builder()
+                .fileName(fileName)
+                .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .content(base64Content)
+                .build();
+    }
+
+    private Specification<User> specificationForExport(ExportUserReq request) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (request != null) {
+                if (StringUtils.hasText(request.userCode())) {
+                    predicates.add(cb.equal(root.get("userCode"), normalizeUserCode(request.userCode())));
+                }
+                if (StringUtils.hasText(request.fullName())) {
+                    predicates.add(cb.like(
+                            cb.lower(root.get("fullName")),
+                            "%" + request.fullName().trim().toLowerCase() + "%"));
+                }
+                if (request.status() != null) {
+                    predicates.add(cb.equal(root.get("status"), request.status()));
+                }
+                if (request.roleId() != null) {
+                    predicates.add(cb.equal(root.join("roles").get("id"), request.roleId()));
+                }
+                if (StringUtils.hasText(request.email())) {
+                    predicates.add(cb.equal(root.get("email"), normalizeEmail(request.email())));
+                }
+            }
+            if (predicates.isEmpty()) {
+                return cb.conjunction();
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     private void applyRolePermission(User user, List<Long> roleIds, List<Long> permissionIds) {
