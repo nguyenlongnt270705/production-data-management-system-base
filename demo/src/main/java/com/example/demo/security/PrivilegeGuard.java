@@ -76,6 +76,11 @@ public class PrivilegeGuard {
 
     // người gọi chỉ được thao tác user có quyền nằm trong quyền của mình
     public void assertCanManageUser(User target) {
+        // SA được thao tác mọi user (kể cả chính mình).
+        if (userRepository.isSystemAdmin(SecurityUtils.getCurrentUserId())) {
+            return;
+        }
+
         Set<String> targetPermissions = authorityService.loadPermissionCodes(target.getId());
 
         if (!SecurityUtils.getCurrentPermissions().containsAll(targetPermissions)) {

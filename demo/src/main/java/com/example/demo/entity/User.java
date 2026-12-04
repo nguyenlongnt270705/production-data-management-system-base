@@ -52,6 +52,9 @@ public class User extends AbstractAuditingEntity {
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
+    @Column(name = "avatar_object_key", length = 512)
+    private String avatarObjectKey;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 20)

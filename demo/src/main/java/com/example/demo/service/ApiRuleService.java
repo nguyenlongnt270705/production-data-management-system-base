@@ -60,7 +60,7 @@ public class ApiRuleService {
             Sort.Direction direction = "DESC".equalsIgnoreCase(sort.getOrder()) ? Sort.Direction.DESC : Sort.Direction.ASC;
             pageable = PageRequest.of(page, size, Sort.by(direction, sort.getField()));
         } else {
-            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "pathPattern"));
+            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "modifiedDate"));
         }
 
         Page<ApiRule> pageResult = apiRuleRepository.findAll(spec, pageable);

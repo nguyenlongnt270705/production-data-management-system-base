@@ -36,6 +36,7 @@ VALUES
     ('POST', '/api/users/{id}/status', (SELECT id FROM permissions WHERE code = 'USER_CHANGE_STATUS'), b'0', 'Đổi trạng thái người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/assign-role-permission', (SELECT id FROM permissions WHERE code = 'USER_ASSIGN_ROLE'), b'0', 'Gán role và permission cho người dùng', 'system', UTC_TIMESTAMP(6)),
     ('POST', '/api/users/{id}/reset-password', (SELECT id FROM permissions WHERE code = 'USER_UPDATE'), b'0', 'Reset mật khẩu người dùng', 'system', UTC_TIMESTAMP(6)),
+    ('POST', '/api/users/{id}/avatar', (SELECT id FROM permissions WHERE code = 'USER_UPDATE'), b'0', 'Upload ảnh đại diện người dùng', 'system', UTC_TIMESTAMP(6)),
     -- role
     ('POST', '/api/roles/search', (SELECT id FROM permissions WHERE code = 'ROLE_VIEW'), b'0', 'Tìm kiếm role', 'system', UTC_TIMESTAMP(6)),
     ('GET', '/api/roles/{id}', (SELECT id FROM permissions WHERE code = 'ROLE_VIEW'), b'0', 'Chi tiết role', 'system', UTC_TIMESTAMP(6)),

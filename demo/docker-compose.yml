@@ -24,15 +24,15 @@ services:
     command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
 
   minio:
-    image: minio/minio:latest
+    image: chainguard/minio:latest
     container_name: minio_production_data_management_system
     restart: always
     ports:
       - "9000:9000"   # MinIO API (Spring Boot dùng)
       - "9001:9001"   # MinIO Console (Web UI)
     environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: admin123
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       TZ: Asia/Ho_Chi_Minh
     command: server /data --console-address ":9001"
     volumes:

@@ -14,11 +14,7 @@ import java.util.List;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class RoleDetailDTO {
-    private Long id;
-    private String name;
-    private String description;
-    private boolean systemAdmin;
+public class RoleDetailDTO extends RoleDTO {
     private List<PermissionDTO> permissions;
 
     public static RoleDetailDTO fromEntity(Role entity) {
@@ -29,11 +25,13 @@ public class RoleDetailDTO {
                 .sorted(Comparator.comparing(Permission::getCode))
                 .map(PermissionDTO::fromEntity)
                 .toList();
-        return new RoleDetailDTO(
-                entity.getId(),
-                entity.getName(),
-                entity.getDescription(),
-                entity.isSystemAdmin(),
-                permissions);
+        return of(entity, permissions);
+    }
+
+    public static RoleDetailDTO of(Role entity, List<PermissionDTO> permissions) {
+        RoleDetailDTO dto = new RoleDetailDTO();
+        dto.fill(entity);
+        dto.setPermissions(permissions);
+        return dto;
     }
 }

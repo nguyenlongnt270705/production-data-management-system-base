@@ -19,7 +19,7 @@ public class AuthorityService {
     private final UserRepository userRepository;
     private final PermissionRepository permissionRepository;
     private final RoleRepository roleRepository;
-    private PermissionCacheStore permissionCacheStore;
+    private final PermissionCacheStore permissionCacheStore;
 
     public Set<GrantedAuthority> loadAuthorities(Long userId) {
         Set<GrantedAuthority> authorities = new HashSet<>();
@@ -29,21 +29,8 @@ public class AuthorityService {
         return authorities;
     }
 
+    // role → permissions lấy Redis; grant/revoke riêng vẫn đọc DB
     public Set<String> loadPermissionCodes(Long userId) {
-        // SA có toàn bộ permission
-        if (userRepository.isSystemAdmin(userId)) {
-            return new HashSet<>(permissionRepository.findAllCodes());
-        }
-        // quyền của các role
-        Set<String> codes = new HashSet<>(permissionRepository.findCodeByUserId(userId));
-        // thêm bớt quyền
-        codes.addAll(permissionRepository.findGrantedCodesByUserId(userId));
-        permissionRepository.findRevokedCodesByUserId(userId).forEach(codes::remove);
-        return codes;
-    }
-
-    // quyền user: role lấy từ cache, quyền cấp riêng và thu hồi vẫn đọc DB
-    private Set<String> loadPermissionCodesCached(Long userId) {
         PermissionCacheStore.UserRoles userRoles = loadUserRoles(userId);
 
         // SA có toàn bộ permission

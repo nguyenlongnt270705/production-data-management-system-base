@@ -58,7 +58,7 @@ public class RoleService {
             Sort.Direction direction = "DESC".equalsIgnoreCase(sort.getOrder()) ? Sort.Direction.DESC : Sort.Direction.ASC;
             pageable = PageRequest.of(page, size, Sort.by(direction, sort.getField()));
         } else {
-            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
+            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "modifiedDate"));
         }
 
         Page<Role> pageResult = roleRepository.findAll(spec, pageable);
@@ -77,7 +77,7 @@ public class RoleService {
                     .sorted(Comparator.comparing(Permission::getCode))
                     .map(PermissionDTO::fromEntity)
                     .toList();
-            return new RoleDetailDTO(entity.getId(), entity.getName(), entity.getDescription(), true, all);
+            return RoleDetailDTO.of(entity, all);
         }
         return RoleDetailDTO.fromEntity(entity);
     }
@@ -130,13 +130,13 @@ public class RoleService {
         long userCount = roleRepository.countByRoleId(id);
         if (userCount > 0) {
             throw AppException.error(ErrorMessage.ROLE_IN_USE,
-                    "Role đang được " + userCount + " người dùng sử dụng.");
+                    "Vai trò đang được " + userCount + " người dùng sử dụng.");
         }
         try {
             roleRepository.delete(role);
             roleRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw AppException.error(ErrorMessage.ROLE_IN_USE, "Role vừa được gán cho người dùng, vui lòng thử lại");
+            throw AppException.error(ErrorMessage.ROLE_IN_USE, "Vai trò vừa được gán cho người dùng, vui lòng thử lại");
         }
         // xoá cache nếu role bị xoá
         TransactionUtils.runAfterCommit(() -> permissionCacheStore.evictRolePermissions(id));
@@ -150,7 +150,7 @@ public class RoleService {
         Set<Long> requestIds = new HashSet<>(request.permissionIds());
         List<Permission> requested = permissionRepository.findAllById(requestIds);
         if (requested.size() != requestIds.size()) {
-            throw AppException.error(ErrorMessage.BAD_REQUEST, "Có permission không tồn tại");
+            throw AppException.error(ErrorMessage.BAD_REQUEST, "Có quyền không tồn tại");
         }
 
         // permission mới
@@ -174,7 +174,7 @@ public class RoleService {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (request != null && StringUtils.hasText(request.name())) {
-                predicates.add(cb.equal(root.get("name"), normalizeName(request.name())));
+                predicates.add(cb.like(root.get("name"), "%" + normalizeName(request.name()) + "%"));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

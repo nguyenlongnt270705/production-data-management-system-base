@@ -44,7 +44,7 @@ public class PermissionService {
             Sort.Direction direction = "DESC".equalsIgnoreCase(sort.getOrder()) ? Sort.Direction.DESC : Sort.Direction.ASC;
             pageable = PageRequest.of(page, size, Sort.by(direction, sort.getField()));
         } else {
-            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "code"));
+            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "modifiedDate"));
         }
         Page<Permission> pageResult = permissionRepository.findAll(spec, pageable);
         List<PermissionDTO> data = pageResult.getContent()

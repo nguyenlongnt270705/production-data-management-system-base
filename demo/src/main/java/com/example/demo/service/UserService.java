@@ -33,6 +33,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.*;
 
@@ -49,6 +50,7 @@ public class UserService {
     private final AuthSessionStore authSessionStore;
     private final PermissionCacheStore permissionCacheStore;
     private final UserProfileCacheStore userProfileCacheStore;
+    private final MinioService minioService;
 
     @Transactional
     public SearchResponse<UserDTO> search(SearchRequest<SearchUserReq> request) {
@@ -68,7 +70,7 @@ public class UserService {
             Sort.Direction direction = "DESC".equalsIgnoreCase(orderBy.getOrder()) ? Sort.Direction.DESC : Sort.Direction.ASC;
             pageable = PageRequest.of(page, size, Sort.by(direction, orderBy.getField()));
         } else {
-            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "userCode"));
+            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "modifiedDate"));
         }
 
         Page<User> pageResult = userRepository.findAll(spec, pageable);
@@ -122,6 +124,11 @@ public class UserService {
 
     @Transactional
     public UserDetailDTO update(Long id, UpdateUserRequest request) {
+        return update(id, request, null);
+    }
+
+    @Transactional
+    public UserDetailDTO update(Long id, UpdateUserRequest request, MultipartFile avatarFile) {
         User user = findDetail(id);
         privilegeGuard.assertCanManageUser(user);
 
@@ -135,7 +142,19 @@ public class UserService {
         user.setPhoneNumber(phone);
         user.setAddress(request.address());
         user.setDateOfBirth(request.dateOfBirth());
-        userRepository.saveAndFlush(user);
+
+        if (avatarFile != null && !avatarFile.isEmpty()) {
+            String previousKey = user.getAvatarObjectKey();
+            MinioService.UploadedObject uploaded = minioService.uploadUserAvatar(id, avatarFile);
+            user.setAvatarObjectKey(uploaded.objectKey());
+            userRepository.saveAndFlush(user);
+            if (StringUtils.hasText(previousKey) && !previousKey.equals(uploaded.objectKey())) {
+                minioService.deleteByObjectKey(previousKey);
+            }
+        } else {
+            userRepository.saveAndFlush(user);
+        }
+
         TransactionUtils.runAfterCommit(() -> userProfileCacheStore.evict(id));
         return toDetail(user);
     }
@@ -184,6 +203,24 @@ public class UserService {
         userRepository.save(user);
 
         authSessionStore.deleteSession(user.getId());
+    }
+
+    @Transactional
+    public UserDetailDTO uploadAvatar(Long id, MultipartFile file) {
+        User user = findDetail(id);
+        privilegeGuard.assertCanManageUser(user);
+
+        String previousKey = user.getAvatarObjectKey();
+        MinioService.UploadedObject uploaded = minioService.uploadUserAvatar(id, file);
+        user.setAvatarObjectKey(uploaded.objectKey());
+        userRepository.saveAndFlush(user);
+
+        if (StringUtils.hasText(previousKey) && !previousKey.equals(uploaded.objectKey())) {
+            minioService.deleteByObjectKey(previousKey);
+        }
+
+        TransactionUtils.runAfterCommit(() -> userProfileCacheStore.evict(id));
+        return toDetail(user);
     }
 
     @Transactional(readOnly = true)
@@ -273,7 +310,8 @@ public class UserService {
                 .sorted(Comparator.comparing(Permission::getCode))
                 .map(PermissionDTO::fromEntity)
                 .toList();
-        return UserDetailDTO.of(user, permissions);
+        String avatarUrl = minioService.buildPublicUrl(user.getAvatarObjectKey());
+        return UserDetailDTO.of(user, permissions, avatarUrl);
     }
 
     private User findDetail(Long id) {

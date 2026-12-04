@@ -14,11 +14,14 @@ import java.util.List;
 @AllArgsConstructor
 public class UserDetailDTO extends UserDTO {
     private List<PermissionDTO> permissions;
+    /** Public MinIO URL; null nếu chưa có avatar. */
+    private String avatarUrl;
 
-    public static UserDetailDTO of(User entity, List<PermissionDTO> permissions) {
+    public static UserDetailDTO of(User entity, List<PermissionDTO> permissions, String avatarUrl) {
         UserDetailDTO dto = new UserDetailDTO();
         dto.fill(entity);
         dto.setPermissions(permissions);
+        dto.setAvatarUrl(avatarUrl);
         return dto;
     }
 }

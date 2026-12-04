@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -26,6 +27,10 @@ public class UserDTO {
     private LocalDate dateOfBirth;
     private Status status;
     private List<RoleInfo> roles;
+    private String createdBy;
+    private Instant createdDate;
+    private String modifiedBy;
+    private Instant modifiedDate;
 
     public record RoleInfo(Long id, String name) {
     }
@@ -52,5 +57,9 @@ public class UserDTO {
                 .sorted(Comparator.comparing(Role::getName))
                 .map(role -> new RoleInfo(role.getId(), role.getName()))
                 .toList();
+        this.createdBy = entity.getCreatedBy();
+        this.createdDate = entity.getCreatedDate();
+        this.modifiedBy = entity.getModifiedBy();
+        this.modifiedDate = entity.getModifiedDate();
     }
 }
