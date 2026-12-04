@@ -13,4 +13,7 @@ VALUES ('USER_VIEW', 'Xem người dùng', 'Xem danh sách và chi tiết ngư�
        ('ROLE_DELETE', 'Xóa role', 'Xóa role', 'system', UTC_TIMESTAMP(6)),
        ('ROLE_ASSIGN_PERMISSION', 'Gán permission cho role', 'Gán hoặc gỡ permission của role', 'system',
         UTC_TIMESTAMP(6)),
-       ('PERMISSION_VIEW', 'Xem permission', 'Xem danh sách permission', 'system', UTC_TIMESTAMP(6));
+       ('PERMISSION_VIEW', 'Xem permission', 'Xem danh sách permission', 'system', UTC_TIMESTAMP(6)),
+       ('PERMISSION_CREATE', 'Tạo permission', 'Tạo permission mới', 'system', UTC_TIMESTAMP(6)),
+       ('PERMISSION_UPDATE', 'Sửa permission', 'Sửa tên và mô tả permission', 'system', UTC_TIMESTAMP(6)),
+       ('PERMISSION_DELETE', 'Xóa permission', 'Xóa permission', 'system', UTC_TIMESTAMP(6));

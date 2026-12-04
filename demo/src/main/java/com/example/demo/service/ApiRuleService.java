@@ -141,7 +141,7 @@ public class ApiRuleService {
 
     private Permission findPermission(Long id) {
         return permissionRepository.findById(id)
-                .orElseThrow(() -> AppException.error(ErrorMessage.API_RULE_NOT_FOUND));
+                .orElseThrow(() -> AppException.error(ErrorMessage.PERMISSION_NOT_FOUND));
     }
 
     // validate path, bắt đầu bằng /api, không *, không bị chặn
@@ -187,10 +187,14 @@ public class ApiRuleService {
                     predicates.add(cb.equal(root.get("httpMethod"), filter.httpMethod().trim().toUpperCase(Locale.ROOT)));
                 }
                 if (StringUtils.hasText(filter.pathPattern())) {
-                    predicates.add(cb.equal(root.get("pathPattern"), filter.pathPattern().trim()));
+                    predicates.add(cb.like(
+                            cb.lower(root.get("pathPattern")),
+                            "%" + filter.pathPattern().trim().toLowerCase() + "%"));
                 }
                 if (StringUtils.hasText(filter.permissionCode())) {
-                    predicates.add(cb.equal(root.join("permission").get("code"), filter.permissionCode().trim()));
+                    predicates.add(cb.like(
+                            cb.lower(root.join("permission").get("code")),
+                            "%" + filter.permissionCode().trim().toLowerCase() + "%"));
                 }
                 if (filter.locked() != null) {
                     predicates.add(cb.equal(root.get("locked"), filter.locked()));

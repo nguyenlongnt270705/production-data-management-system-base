@@ -22,4 +22,6 @@ public interface ApiRuleRepository extends JpaRepository<ApiRule, Long>, JpaSpec
     // tìm rule kèm permission
     @Query("select r from ApiRule r join fetch r.permission where r.id = :id")
     Optional<ApiRule> findDetailById(@Param("id") Long id);
+
+    long countByPermissionId(Long permissionId);
 }

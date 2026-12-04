@@ -9,9 +9,23 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface PermissionRepository extends JpaRepository<Permission, Long>, JpaSpecificationExecutor<Permission> {
+
+    Optional<Permission> findByCode(String code);
+
+    boolean existsByCode(String code);
+
+    @Query("select count(r) from Role r join r.permissions p where p.id = :permissionId")
+    long countRolesByPermissionId(@Param("permissionId") Long permissionId);
+
+    @Query("select count(u) from User u join u.grantedPermissions p where p.id = :permissionId")
+    long countUsersGrantedByPermissionId(@Param("permissionId") Long permissionId);
+
+    @Query("select count(u) from User u join u.revokedPermissions p where p.id = :permissionId")
+    long countUsersRevokedByPermissionId(@Param("permissionId") Long permissionId);
 
     @Query("""
             select distinct p.code from User u join u.roles r join r.permissions p where u.id = :userId

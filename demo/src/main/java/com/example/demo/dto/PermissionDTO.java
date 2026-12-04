@@ -6,7 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
-import org.springframework.beans.BeanUtils;
+
+import java.time.Instant;
 
 @Getter
 @Setter
@@ -18,22 +19,24 @@ public class PermissionDTO {
     private String code;
     private String name;
     private String description;
-
-    public PermissionDTO(Permission entity) {
-        if (entity != null) {
-            this.id = entity.getId();
-            this.code = entity.getCode();
-            this.name = entity.getName();
-            this.description = entity.getDescription();
-        }
-    }
+    private String createdBy;
+    private Instant createdDate;
+    private String modifiedBy;
+    private Instant modifiedDate;
 
     public static PermissionDTO fromEntity(Permission entity) {
         if (entity == null) {
             return null;
         }
-        PermissionDTO response = new PermissionDTO();
-        BeanUtils.copyProperties(entity, response);
-        return response;
+        PermissionDTO dto = new PermissionDTO();
+        dto.setId(entity.getId());
+        dto.setCode(entity.getCode());
+        dto.setName(entity.getName());
+        dto.setDescription(entity.getDescription());
+        dto.setCreatedBy(entity.getCreatedBy());
+        dto.setCreatedDate(entity.getCreatedDate());
+        dto.setModifiedBy(entity.getModifiedBy());
+        dto.setModifiedDate(entity.getModifiedDate());
+        return dto;
     }
 }

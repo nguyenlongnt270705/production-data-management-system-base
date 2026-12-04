@@ -47,6 +47,10 @@ VALUES
     ('POST', '/api/roles/{id}/permissions', (SELECT id FROM permissions WHERE code = 'ROLE_ASSIGN_PERMISSION'), b'0', 'Gán permission cho role', 'system', UTC_TIMESTAMP(6)),
     -- permission
     ('POST', '/api/permissions/search', (SELECT id FROM permissions WHERE code = 'PERMISSION_VIEW'), b'0', 'Tìm kiếm permission', 'system', UTC_TIMESTAMP(6)),
+    ('GET', '/api/permissions/{id}', (SELECT id FROM permissions WHERE code = 'PERMISSION_VIEW'), b'0', 'Chi tiết permission', 'system', UTC_TIMESTAMP(6)),
+    ('POST', '/api/permissions/create', (SELECT id FROM permissions WHERE code = 'PERMISSION_CREATE'), b'0', 'Tạo permission', 'system', UTC_TIMESTAMP(6)),
+    ('POST', '/api/permissions/{id}', (SELECT id FROM permissions WHERE code = 'PERMISSION_UPDATE'), b'0', 'Sửa permission', 'system', UTC_TIMESTAMP(6)),
+    ('DELETE', '/api/permissions/{id}', (SELECT id FROM permissions WHERE code = 'PERMISSION_DELETE'), b'0', 'Xóa permission', 'system', UTC_TIMESTAMP(6)),
     -- quản lý rule (locked: tránh tự khoá chính mình)
     ('POST', '/api/api-rules/search', (SELECT id FROM permissions WHERE code = 'API_RULE_VIEW'), b'1', 'Tìm kiếm rule', 'system', UTC_TIMESTAMP(6)),
     ('GET', '/api/api-rules/{id}', (SELECT id FROM permissions WHERE code = 'API_RULE_VIEW'), b'1', 'Chi tiết rule', 'system', UTC_TIMESTAMP(6)),
