@@ -9,5 +9,8 @@ public record ChangePasswordRequest(
 
         @NotBlank(message = "Mật khẩu mới không được để trống")
         @Size(min = 8, max = 72, message = "Mật khẩu từ 8 đến 72 ký tự")
-        String newPassword) {
+        String newPassword,
+
+        /** Refresh token hiện tại — BE xóa luôn để không gia hạn phiên cũ. */
+        String refreshToken) {
 }

@@ -293,7 +293,13 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
 
-        authSessionStore.deleteSession(user.getId());
+        // Hủy phiên + refresh token → access/refresh cũ không dùng được, bắt login lại
+        Long userId = user.getId();
+        authSessionStore.deleteSession(userId);
+        if (StringUtils.hasText(request.refreshToken())) {
+            authSessionStore.deleteRefreshToken(request.refreshToken());
+        }
+        TransactionUtils.runAfterCommit(() -> userProfileCacheStore.evict(userId));
     }
 
     @Transactional(readOnly = true)
