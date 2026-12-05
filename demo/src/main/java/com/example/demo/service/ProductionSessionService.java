@@ -1,24 +1,25 @@
 package com.example.demo.service;
 
 import com.example.demo.dto.ProductionSessionDTO;
-import com.example.demo.dto.request.CreateProductionSessionRequest;
-import com.example.demo.dto.request.CreateProductionSessionRequest.ProcessPlanRequest;
+import com.example.demo.dto.request.SearchProductionSessionReq;
+import com.example.demo.dto.request.SearchRequest;
+import com.example.demo.dto.response.SearchResponse;
 import com.example.demo.entity.ProductionSession;
-import com.example.demo.entity.SessionHourPlan;
-import com.example.demo.entity.SessionProcessPlan;
-import com.example.demo.enums.ProductionType;
-import com.example.demo.enums.SessionStatus;
-import com.example.demo.exception.AppException;
-import com.example.demo.exception.ErrorMessage;
 import com.example.demo.repository.ProductionSessionRepository;
+import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -26,86 +27,62 @@ public class ProductionSessionService {
 
     private final ProductionSessionRepository productionSessionRepository;
 
-    @Transactional
-    public ProductionSessionDTO create(CreateProductionSessionRequest request) {
-        String lineCode = request.lineCode().trim().toUpperCase(Locale.ROOT);
-        assertLineMatchesType(request.productionType(), lineCode);
+    @Transactional(readOnly = true)
+    public SearchResponse<ProductionSessionDTO> search(SearchRequest<SearchProductionSessionReq> request) {
+        SearchRequest<SearchProductionSessionReq> safe = request != null ? request : new SearchRequest<>();
+        Specification<ProductionSession> spec = specification(safe.getFilter());
 
-        List<ProcessPlanRequest> processes = request.processes();
-        assertProcessesUnique(processes);
+        int page = safe.getPagination() != null && safe.getPagination().getPage() != null
+                ? Math.max(safe.getPagination().getPage(), 1) - 1
+                : 0;
+        int size = safe.getPagination() != null && safe.getPagination().getSize() != null
+                ? Math.min(Math.max(safe.getPagination().getSize(), 1), 100)
+                : 10;
 
-        ProductionSession session = ProductionSession.builder()
-                .productionType(request.productionType())
-                .lineCode(lineCode)
-                .productionDate(request.productionDate())
-                .shift(request.shift())
-                .productName(request.productName().trim())
-                .orderCodeShort(request.orderCodeShort().trim())
-                .orderCodeFull(request.orderCodeFull().trim())
-                .orderStartDate(request.orderStartDate())
-                .orderPlanTotal(request.orderPlanTotal())
-                .templateType(request.templateType())
-                .status(SessionStatus.DRAFT)
-                .processPlans(new java.util.ArrayList<>())
-                .build();
-
-        for (ProcessPlanRequest process : processes) {
-            session.getProcessPlans().add(toProcessPlan(session, process));
+        Pageable pageable;
+        SearchRequest.Sort sort = safe.getSort();
+        if (sort != null && StringUtils.hasText(sort.getField()) && StringUtils.hasText(sort.getOrder())) {
+            Sort.Direction direction = "DESC".equalsIgnoreCase(sort.getOrder())
+                    ? Sort.Direction.DESC
+                    : Sort.Direction.ASC;
+            pageable = PageRequest.of(page, size, Sort.by(direction, sort.getField()));
+        } else {
+            pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "modifiedDate"));
         }
 
-        return ProductionSessionDTO.from(productionSessionRepository.saveAndFlush(session));
+        Page<ProductionSession> pageResult = productionSessionRepository.findAll(spec, pageable);
+        List<ProductionSessionDTO> data = pageResult.getContent().stream()
+                .map(ProductionSessionDTO::fromEntity)
+                .toList();
+        return new SearchResponse<>(data, pageResult.getTotalElements());
     }
 
-    private SessionProcessPlan toProcessPlan(ProductionSession session, ProcessPlanRequest request) {
-        SessionProcessPlan plan = new SessionProcessPlan();
-        plan.setSession(session);
-        plan.setProcessName(request.processName().trim());
-        plan.setDailyPlan(request.dailyPlan());
-        plan.setPlannedHours(request.plannedHours());
-
-        List<Integer> hourlyPlans = request.hourlyPlans();
-        for (int i = 0; i < hourlyPlans.size(); i++) {
-            SessionHourPlan hour = new SessionHourPlan();
-            hour.setProcessPlan(plan);
-            hour.setHourSlot(i + 1);
-            hour.setHourlyPlan(hourlyPlans.get(i));
-            plan.getHourPlans().add(hour);
-        }
-        return plan;
-    }
-
-    private void assertLineMatchesType(ProductionType type, String lineCode) {
-        int number = lineNumber(type, lineCode);
-        boolean valid = switch (type) {
-            case SMT -> number >= 1 && number <= 6;
-            case PCBA -> number >= 1 && number <= 2;
-            case ASM -> number >= 1 && number <= 10;
-        };
-        if (!valid) {
-            throw AppException.error(ErrorMessage.SESSION_LINE_INVALID);
-        }
-    }
-
-    private int lineNumber(ProductionType type, String lineCode) {
-        String prefix = type.name();
-        if (!lineCode.startsWith(prefix)) {
-            throw AppException.error(ErrorMessage.SESSION_LINE_INVALID);
-        }
-        String suffix = lineCode.substring(prefix.length());
-        try {
-            return Integer.parseInt(suffix);
-        } catch (NumberFormatException e) {
-            throw AppException.error(ErrorMessage.SESSION_LINE_INVALID);
-        }
-    }
-
-    private void assertProcessesUnique(List<ProcessPlanRequest> processes) {
-        Set<String> names = new HashSet<>();
-        for (ProcessPlanRequest process : processes) {
-            String key = process.processName().trim().toLowerCase(Locale.ROOT);
-            if (!names.add(key)) {
-                throw AppException.error(ErrorMessage.SESSION_PROCESS_DUPLICATE);
+    private Specification<ProductionSession> specification(SearchProductionSessionReq filter) {
+        return (root, query, cb) -> {
+            if (filter == null) {
+                return cb.conjunction();
             }
-        }
+            List<Predicate> predicates = new ArrayList<>();
+            if (StringUtils.hasText(filter.lineCode())) {
+                predicates.add(cb.like(
+                        cb.lower(root.get("lineCode")),
+                        "%" + filter.lineCode().trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (StringUtils.hasText(filter.productName())) {
+                predicates.add(cb.like(
+                        cb.lower(root.get("productName")),
+                        "%" + filter.productName().trim().toLowerCase(Locale.ROOT) + "%"));
+            }
+            if (filter.productionType() != null) {
+                predicates.add(cb.equal(root.get("productionType"), filter.productionType()));
+            }
+            if (filter.status() != null) {
+                predicates.add(cb.equal(root.get("status"), filter.status()));
+            }
+            if (filter.productionDate() != null) {
+                predicates.add(cb.equal(root.get("productionDate"), filter.productionDate()));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
     }
 }

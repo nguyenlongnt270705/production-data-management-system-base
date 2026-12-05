@@ -42,8 +42,6 @@ public enum ErrorMessage {
     API_RULE_LOCKED(403, "API_RULE_LOCKED", "Quy tắc đã bị khóa, không thể sửa hoặc xóa"),
     API_RULE_PATH_RESERVED(400, "API_RULE_PATH_RESERVED", "Không được cấu hình quy tắc cho path quản lý quy tắc hoặc path xác thực"),
     API_RULE_PATH_INVALID(400, "API_RULE_PATH_INVALID", "Đường dẫn không hợp lệ"),
-    SESSION_LINE_INVALID(400, "SESSION_LINE_INVALID", "Dây chuyền không thuộc loại sản xuất đã chọn"),
-    SESSION_PROCESS_DUPLICATE(400, "SESSION_PROCESS_DUPLICATE", "Công đoạn bị trùng trong phiên sản xuất"),
     STORAGE_ERROR(500, "STORAGE_ERROR", "Lỗi lưu trữ tệp"),
     AVATAR_INVALID(400, "AVATAR_INVALID", "Ảnh đại diện không hợp lệ"),
     IMPORT_EXCEL_ERROR(400, "IMPORT_EXCEL_ERROR", "Lỗi import Excel"),

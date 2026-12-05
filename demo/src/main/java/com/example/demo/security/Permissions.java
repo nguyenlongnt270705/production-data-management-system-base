@@ -22,5 +22,5 @@ public final class Permissions {
     public static final String PERMISSION_UPDATE = "PERMISSION_UPDATE";
     public static final String PERMISSION_DELETE = "PERMISSION_DELETE";
 
-    public static final String SESSION_CREATE = "SESSION_CREATE";
+    public static final String SESSION_VIEW = "SESSION_VIEW";
 }

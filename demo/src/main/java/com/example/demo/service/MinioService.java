@@ -42,7 +42,7 @@ public class MinioService {
             "image/webp", ".webp"
     );
 
-    private static final String PUBLIC_READ_POLICY_AVATARS = """
+    private static final String PUBLIC_READ_POLICY = """
             {
               "Version": "2012-10-17",
               "Statement": [
@@ -50,7 +50,9 @@ public class MinioService {
                   "Effect": "Allow",
                   "Principal": {"AWS": ["*"]},
                   "Action": ["s3:GetObject"],
-                  "Resource": ["arn:aws:s3:::%s/avatars/*"]
+                  "Resource": [
+                    "arn:aws:s3:::%1$s/avatars/*"
+                  ]
                 }
               ]
             }
@@ -180,27 +182,31 @@ public class MinioService {
         try {
             minioClient.setBucketPolicy(SetBucketPolicyArgs.builder()
                     .bucket(bucket)
-                    .config(String.format(PUBLIC_READ_POLICY_AVATARS, bucket))
+                    .config(String.format(PUBLIC_READ_POLICY, bucket))
                     .build());
             log.info("MinIO: applied public-read policy on '{}/avatars/*'", bucket);
         } catch (Exception e) {
-            log.warn("MinIO: setBucketPolicy failed — apply policy manually if avatars need public read: {}",
+            log.warn("MinIO: setBucketPolicy failed — apply policy manually if public read needed: {}",
                     e.getMessage());
         }
     }
 
     private String validateImage(MultipartFile file) {
+        return validateImageFile(file, MAX_AVATAR_SIZE, ErrorMessage.AVATAR_INVALID, "Ảnh đại diện tối đa 5 MB");
+    }
+
+    private String validateImageFile(MultipartFile file, long maxSize, ErrorMessage invalidError, String sizeMessage) {
         if (file == null || file.isEmpty()) {
-            throw AppException.error(ErrorMessage.AVATAR_INVALID);
+            throw AppException.error(invalidError);
         }
-        if (file.getSize() > MAX_AVATAR_SIZE) {
-            throw AppException.error(ErrorMessage.AVATAR_INVALID, "Ảnh đại diện tối đa 5 MB");
+        if (file.getSize() > maxSize) {
+            throw AppException.error(invalidError, sizeMessage);
         }
 
         String claimed = file.getContentType();
         String normalized = claimed == null ? "" : claimed.toLowerCase(Locale.ROOT);
         if (!IMAGE_CONTENT_TYPE_TO_EXT.containsKey(normalized)) {
-            throw AppException.error(ErrorMessage.AVATAR_INVALID, "Chỉ chấp nhận ảnh JPG/PNG/WebP");
+            throw AppException.error(invalidError, "Chỉ chấp nhận ảnh JPG/PNG/WebP");
         }
         return normalized;
     }
