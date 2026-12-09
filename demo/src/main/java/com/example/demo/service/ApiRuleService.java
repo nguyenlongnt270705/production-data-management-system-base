@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.annotations.AuditAction;
 import com.example.demo.dto.ApiRuleDTO;
 import com.example.demo.dto.request.ApiRuleRequest;
 import com.example.demo.dto.request.SearchApiRuleReq;
@@ -73,6 +74,7 @@ public class ApiRuleService {
         return ApiRuleDTO.fromEntity(findRule(id));
     }
 
+    @AuditAction("API_RULE_CREATE")
     public ApiRuleDTO create(ApiRuleRequest request) {
         String method = normalizeMethod(request.httpMethod());
         String path = request.pathPattern().trim();
@@ -97,6 +99,7 @@ public class ApiRuleService {
         return ApiRuleDTO.fromEntity(saved);
     }
 
+    @AuditAction("API_RULE_UPDATE")
     public ApiRuleDTO update(Long id, ApiRuleRequest request) {
         ApiRule rule = findRule(id);
         if (rule.isLocked()) {
@@ -122,6 +125,7 @@ public class ApiRuleService {
         return ApiRuleDTO.fromEntity(saved);
     }
 
+    @AuditAction("API_RULE_DELETE")
     public void delete(Long id) {
         ApiRule rule = findRule(id);
         if (rule.isLocked()) {

@@ -55,6 +55,8 @@ public class SecurityConfiguration {
                         .accessDeniedHandler(customAccessDeniedHandler)) // 403 token hợp lệ thiếu permission
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/refresh").permitAll()
+                        // WebSocket: bắt tay không có header Authorization; token gửi trong tin nhắn đầu (SessionUpdatesHandler)
+                        .requestMatchers("/ws").permitAll()
                         // chỉ cần đăng nhập, không gắn permission
                         .requestMatchers("/api/auth/profile", "/api/auth/change-password", "/api/auth/logout").authenticated()
                         // check api_rules

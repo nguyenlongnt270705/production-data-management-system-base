@@ -1,16 +1,16 @@
 package com.example.demo.dto.request;
 
-import com.example.demo.enums.ProductionType;
-import com.example.demo.enums.SessionStatus;
+import com.example.demo.enums.ProductionLine;
+import com.example.demo.enums.Status;
+import com.example.demo.enums.Shift;
 
 import java.time.LocalDate;
 
-
 public record SearchProductionSessionReq(
-        String lineCode,
+        ProductionLine lineCode,
         String productName,
-        ProductionType productionType,
-        SessionStatus status,
+        Shift shift,
+        Status status,
         LocalDate productionDate
 ) {
 }

@@ -1,9 +1,10 @@
 package com.example.demo.entity;
 
-import com.example.demo.enums.ProductionType;
-import com.example.demo.enums.SessionStatus;
+import java.time.Instant;
+import com.example.demo.enums.Status;
+import com.example.demo.enums.ProductionLine;
 import com.example.demo.enums.Shift;
-import com.example.demo.enums.TemplateType;
+import com.example.demo.enums.ProductionStage;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -17,16 +18,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Phiên sản xuất = 1 line × 1 ca × 1 ngày × 1 lệnh (+ N công đoạn).
+ * Phiên sản xuất = phiếu theo dõi của 1 line trong 1 ngày + 1 ca (1 lệnh có thể chạy nhiều ngày / ca).
  * <p>
- * Chỉ persist khi Data Entry bấm Save ở bước preview chart.
- * Save → {@link SessionStatus#ACTIVE}, các session ACTIVE trước đó cùng {@code lineCode} → INACTIVE
- * (thay màn chart line đó). Không dùng draft/approve và không dùng optimistic lock.
- * <p>
- * Mùi.xlsx: field số liệu map <b>tab DATA</b>; tab Liên kết = chart show.
+ * Sau khi checker duyệt mới persist bản ACTIVE; quan hệ 1–N với {@link SessionHour}.
  */
 @Entity
-@Table(name = "production_session")
+@Table(name = "production_session",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_production_session_line_date_shift",
+                columnNames = {"line_code", "production_date", "shift"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -37,59 +37,99 @@ public class ProductionSession extends AbstractAuditingEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Loại SX: SMT / PCBA / ASM — header phiếu & tab DATA Mùi. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(name = "production_type", nullable = false, length = 20)
-    private ProductionType productionType;
+    @Column(name = "line_code", nullable = false, length = 10)
+    private ProductionLine lineCode;
 
-    /** Mã line (SMT1…) — khi Save ACTIVE, inactive các session ACTIVE khác cùng line. */
-    @Column(name = "line_code", nullable = false, length = 20)
-    private String lineCode;
-
-    /** Ngày sản xuất — phiếu / tab DATA. */
     @Column(name = "production_date", nullable = false)
     private LocalDate productionDate;
 
-    /** Ca ngày/đêm — 12 khung giờ. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "shift", nullable = false, length = 10)
     private Shift shift;
 
-    /** Tên SP. */
+    @Column(name = "line_name", nullable = false, length = 100)
+    private String lineName;
+
     @Column(name = "product_name", nullable = false, length = 150)
     private String productName;
 
-    /** Lệnh rút gọn. */
-    @Column(name = "order_code_short", nullable = false, length = 50)
-    private String orderCodeShort;
+    @Column(name = "order_code", nullable = false, length = 50)
+    private String orderCode;
 
-    /** Lệnh đầy đủ — khóa export file tiến độ (làm sau). */
-    @Column(name = "order_code_full", nullable = false, length = 50)
-    private String orderCodeFull;
+    /** Số công nhân trên chuyền, nhập đầu ca. */
+    @Column(name = "man_power", nullable = false)
+    private Integer manPower;
 
-    /** Ngày bắt đầu lệnh. */
-    @Column(name = "order_start_date", nullable = false)
-    private LocalDate orderStartDate;
-
-    /** Tổng kế hoạch cả lệnh (SL). */
-    @Column(name = "order_plan_total", nullable = false)
-    private Integer orderPlanTotal;
-
-    /** FIXED / FREE — loại phiếu giấy OCR. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
-    @Column(name = "template_type", nullable = false, length = 10)
-    private TemplateType templateType;
+    @Column(name = "stage_1", length = 10)
+    private ProductionStage stage1;
 
-    /** ACTIVE = đang hiển thị cho line; INACTIVE = lịch sử. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "stage_2", length = 10)
+    private ProductionStage stage2;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "stage_3", length = 10)
+    private ProductionStage stage3;
+
+    /** Kế hoạch ngày của cột SL 1..3 (theo công đoạn đã chọn). */
+    @Column(name = "daily_plan_1")
+    private Integer dailyPlan1;
+
+    @Column(name = "daily_plan_2")
+    private Integer dailyPlan2;
+
+    @Column(name = "daily_plan_3")
+    private Integer dailyPlan3;
+
+    /** ACTIVE = chưa chốt ca (tạo / sửa được duyệt vẫn ACTIVE); INACTIVE = đã chốt ca. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 20)
-    private SessionStatus status;
+    private Status status;
 
-    /** Kế hoạch công đoạn — tab DATA Mùi (Kế hoạch / Kế hoạch giờ). */
+
+    /** Nhân sự của phiếu (users.id): trưởng chuyền, vật tư, kỹ thuật, IPQC, đốc công. */
+    @Column(name = "leader_user_id", nullable = false)
+    private Long leaderUserId;
+
+    @Column(name = "material_user_id", nullable = false)
+    private Long materialUserId;
+
+    @Column(name = "technician_user_id", nullable = false)
+    private Long technicianUserId;
+
+    @Column(name = "ipqc_user_id", nullable = false)
+    private Long ipqcUserId;
+
+    @Column(name = "foreman_user_id", nullable = false)
+    private Long foremanUserId;
+
+    /** Trưởng chuyền tạo phiếu (maker). Khác createdBy = checker duyệt sinh ra bản ghi. */
+    @Column(name = "maker_by", nullable = false, length = 100)
+    private String makerBy;
+
+    /** Chốt ca (TC xác nhận): userCode + họ tên + email chụp lại lúc bấm; null = chưa chốt. */
+    @Column(name = "tc_confirmed_by", length = 100)
+    private String tcConfirmedBy;
+
+    @Column(name = "tc_confirmed_name", length = 150)
+    private String tcConfirmedName;
+
+    @Column(name = "tc_confirmed_email", length = 50)
+    private String tcConfirmedEmail;
+
+    @Column(name = "tc_confirmed_date")
+    private Instant tcConfirmedDate;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<SessionProcessPlan> processPlans = new ArrayList<>();
+    @OrderBy("hourSlot ASC")
+    @lombok.Builder.Default
+    private List<SessionHour> hours = new ArrayList<>();
 }

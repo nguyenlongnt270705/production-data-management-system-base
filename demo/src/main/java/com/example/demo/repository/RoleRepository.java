@@ -18,4 +18,8 @@ public interface RoleRepository extends JpaRepository<Role, Long>, JpaSpecificat
 
     @Query("select r.id from User u join u.roles r where u.id = :userId")
     List<Long> findIdsByUserId(@Param("userId") Long userId);
+
+    /** User đang giữ role (để xoá cache profile khi quyền / tên role đổi). */
+    @Query("select u.id from User u join u.roles r where r.id = :roleId")
+    List<Long> findUserIdsByRoleId(@Param("roleId") Long roleId);
 }

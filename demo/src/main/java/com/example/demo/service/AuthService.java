@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.annotations.AuditAction;
 import com.example.demo.dto.request.LoginRequest;
 import com.example.demo.dto.request.RefreshRequest;
 import com.example.demo.dto.response.LoginResponse;
@@ -29,6 +30,7 @@ public class AuthService {
     private final AuthSessionStore authSessionStore;
     private final PasswordEncoder passwordEncoder;
 
+    @AuditAction("AUTH_LOGIN")
     public LoginResponse login(LoginRequest request) {
 
         // check identifier + pass = CustomUserDetailsService + BCrypt
@@ -78,6 +80,7 @@ public class AuthService {
     }
 
     // refresh token, giữ nguyên sid và gia hạn session
+    @AuditAction("AUTH_REFRESH")
     public LoginResponse refresh(RefreshRequest request) {
         String token = request.refreshToken();
 
@@ -117,6 +120,7 @@ public class AuthService {
                 jwtService.getRefreshExpirationInSeconds());
     }
 
+    @AuditAction("AUTH_LOGOUT")
     public void logout(Long userId) {
         authSessionStore.deleteSession(userId);
     }

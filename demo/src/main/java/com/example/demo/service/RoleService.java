@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.annotations.AuditAction;
 import com.example.demo.dto.PermissionDTO;
 import com.example.demo.dto.RoleDTO;
 import com.example.demo.dto.RoleDetailDTO;
@@ -15,6 +16,7 @@ import com.example.demo.exception.ErrorMessage;
 import com.example.demo.repository.PermissionRepository;
 import com.example.demo.repository.RoleRepository;
 import com.example.demo.security.PermissionCacheStore;
+import com.example.demo.security.UserProfileCacheStore;
 import com.example.demo.security.PrivilegeGuard;
 import com.example.demo.util.TransactionUtils;
 import jakarta.persistence.criteria.Predicate;
@@ -40,6 +42,7 @@ public class RoleService {
     private final PermissionRepository permissionRepository;
     private final PrivilegeGuard privilegeGuard;
     private final PermissionCacheStore permissionCacheStore;
+    private final UserProfileCacheStore userProfileCacheStore;
 
     public SearchResponse<RoleDTO> search(SearchRequest<SearchRoleReq> request) {
         SearchRequest<SearchRoleReq> safeRequest = request != null ? request : new SearchRequest<>();
@@ -83,6 +86,7 @@ public class RoleService {
     }
 
     @Transactional
+    @AuditAction("ROLE_CREATE")
     public RoleDTO create(CreateRoleRequest request) {
         String name = normalizeName(request.name());
         if (roleRepository.findByName(name).isPresent()) {
@@ -101,6 +105,7 @@ public class RoleService {
     }
 
     @Transactional
+    @AuditAction("ROLE_UPDATE")
     public RoleDTO update(Long id, CreateRoleRequest request) {
         Role role = roleRepository.findById(id).orElseThrow(() -> AppException.error(ErrorMessage.ROLE_NOT_FOUND));
         privilegeGuard.assertNotSystemAdminRole(role);
@@ -116,13 +121,17 @@ public class RoleService {
         try {
             role.setName(newName);
             role.setDescription(request.description());
-            return RoleDTO.fromEntity(roleRepository.saveAndFlush(role));
+            RoleDTO saved = RoleDTO.fromEntity(roleRepository.saveAndFlush(role));
+            // Profile của user có chứa tên role → xoá để lần sau đọc lại.
+            evictProfilesOfRole(id);
+            return saved;
         } catch (DataIntegrityViolationException e) {
             throw AppException.error(ErrorMessage.ROLE_NAME_EXISTS);
         }
     }
 
     @Transactional
+    @AuditAction("ROLE_DELETE")
     public void delete(Long id) {
         Role role = roleRepository.findById(id).orElseThrow(() -> AppException.error(ErrorMessage.ROLE_NOT_FOUND));
         privilegeGuard.assertNotSystemAdminRole(role);
@@ -144,6 +153,7 @@ public class RoleService {
     }
 
     @Transactional
+    @AuditAction("ROLE_ASSIGN_PERMISSION")
     public RoleDetailDTO assignPermissions(Long id, AssignPermissionsRequest request) {
         Role role = roleRepository.findById(id).orElseThrow(() -> AppException.error(ErrorMessage.ROLE_NOT_FOUND));
         privilegeGuard.assertNotSystemAdminRole(role);
@@ -168,7 +178,16 @@ public class RoleService {
         role.getPermissions().addAll(requested);
         // xoá cache nếu thay đổi
         TransactionUtils.runAfterCommit(() -> permissionCacheStore.evictRolePermissions(id));
+        // Profile (FE dựng menu từ đây) của mọi user giữ role cũng phải đọc lại, nếu không
+        // user phải chờ hết TTL cache mới thấy quyền mới.
+        evictProfilesOfRole(id);
         return RoleDetailDTO.fromEntity(role);
+    }
+
+    /** Xoá cache profile của các user đang giữ role, sau khi transaction commit. */
+    private void evictProfilesOfRole(Long roleId) {
+        List<Long> userIds = roleRepository.findUserIdsByRoleId(roleId);
+        TransactionUtils.runAfterCommit(() -> userIds.forEach(userProfileCacheStore::evict));
     }
 
     private Specification<Role> specification(SearchRoleReq request) {

@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.annotations.AuditAction;
 import com.example.demo.dto.PermissionDTO;
 import com.example.demo.dto.UserDTO;
 import com.example.demo.dto.UserDetailDTO;
@@ -94,6 +95,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_CREATE")
     public UserDetailDTO create(CreateUserRequest request) {
         privilegeGuard.assertHasAssignPermission();
 
@@ -133,11 +135,13 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_UPDATE")
     public UserDetailDTO update(Long id, UpdateUserRequest request) {
         return update(id, request, null);
     }
 
     @Transactional
+    @AuditAction("USER_UPDATE")
     public UserDetailDTO update(Long id, UpdateUserRequest request, MultipartFile avatarFile) {
         User user = findDetail(id);
         privilegeGuard.assertCanManageUser(user);
@@ -170,6 +174,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_CHANGE_STATUS")
     public UserDTO changeStatus(Long id, ChangeUserStatusRequest request) {
         User user = findDetail(id);
         privilegeGuard.assertCanManageUser(user);
@@ -187,6 +192,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_ASSIGN_ROLE")
     public UserDetailDTO assignRolePermission(Long id, AssignUserRolePermissionRequest request) {
         privilegeGuard.assertHasAssignPermission();
 
@@ -205,6 +211,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_RESET_PASSWORD")
     public void resetPassword(Long id, ResetPasswordRequest request) {
         User user = findDetail(id);
         privilegeGuard.assertCanManageUser(user);
@@ -216,6 +223,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_UPLOAD_AVATAR")
     public UserDetailDTO uploadAvatar(Long id, MultipartFile file) {
         User user = findDetail(id);
         privilegeGuard.assertCanManageUser(user);
@@ -250,6 +258,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_DELETE")
     public void delete(Long id) {
         User user = findDetail(id);
         if (user.getId().equals(SecurityUtils.getCurrentUserId())) {
@@ -278,6 +287,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_CHANGE_MY_PASSWORD")
     public void changeMyPassword(ChangePasswordRequest request) {
         User user = userRepository.findById(SecurityUtils.getCurrentUserId())
                 .orElseThrow(() -> AppException.error(ErrorMessage.USER_NOT_FOUND));
@@ -303,6 +313,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
+    @AuditAction("USER_EXPORT")
     public ExportResponse export(ExportUserReq request) {
         List<RowHeader> headers = List.of(
                 new RowHeader("Mã người dùng", "userCode", 1),
@@ -365,6 +376,7 @@ public class UserService {
     }
 
     @Transactional
+    @AuditAction("USER_IMPORT")
     public ImportExcelResult<ImportUserDTO> importUser(MultipartFile file) {
         privilegeGuard.assertHasAssignPermission();
 

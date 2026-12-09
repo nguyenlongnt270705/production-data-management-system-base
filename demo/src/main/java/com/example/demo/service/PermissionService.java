@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.annotations.AuditAction;
 import com.example.demo.dto.PermissionDTO;
 import com.example.demo.dto.request.PermissionRequest;
 import com.example.demo.dto.request.SearchPermissionReq;
@@ -68,6 +69,7 @@ public class PermissionService {
     }
 
     @Transactional
+    @AuditAction("PERMISSION_CREATE")
     public PermissionDTO create(PermissionRequest request) {
         String code = normalizeCode(request.code());
         if (permissionRepository.existsByCode(code)) {
@@ -87,6 +89,7 @@ public class PermissionService {
     }
 
     @Transactional
+    @AuditAction("PERMISSION_UPDATE")
     public PermissionDTO update(Long id, PermissionRequest request) {
         Permission permission = findPermission(id);
         permission.setName(request.name().trim());
@@ -95,6 +98,7 @@ public class PermissionService {
     }
 
     @Transactional
+    @AuditAction("PERMISSION_DELETE")
     public void delete(Long id) {
         Permission permission = findPermission(id);
         assertNotInUse(permission.getId());
