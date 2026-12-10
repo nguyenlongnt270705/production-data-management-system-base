@@ -25,7 +25,10 @@ public final class Permissions {
     public static final String SESSION_VIEW = "SESSION_VIEW";
     public static final String SESSION_VIEW_ALL = "SESSION_VIEW_ALL";
     public static final String SESSION_CREATE = "SESSION_CREATE";
+    public static final String SESSION_UPDATE = "SESSION_UPDATE";
     public static final String SESSION_CLOSE = "SESSION_CLOSE";
+    public static final String SESSION_FOREMAN_CONFIRM = "SESSION_FOREMAN_CONFIRM";
+    public static final String SESSION_EXPORT = "SESSION_EXPORT";
 
     public static final String APPROVAL_VIEW = "APPROVAL_VIEW";
     public static final String APPROVAL_VIEW_ALL = "APPROVAL_VIEW_ALL";

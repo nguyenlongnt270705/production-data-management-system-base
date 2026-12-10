@@ -32,6 +32,21 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
             """)
     boolean isSystemAdmin(@Param("userId") Long userId);
 
+    /** User đang là nhân sự (trưởng chuyền / vật tư / kỹ thuật / IPQC / đốc công) của phiếu hoặc yêu cầu duyệt. */
+    @Query("""
+            select (count(s) > 0) from ProductionSession s
+            where s.leaderUserId = :userId or s.materialUserId = :userId or s.technicianUserId = :userId
+                or s.ipqcUserId = :userId or s.foremanUserId = :userId
+            """)
+    boolean isSessionStaff(@Param("userId") Long userId);
+
+    @Query("""
+            select (count(r) > 0) from ApprovalRequest r
+            where r.leaderUserId = :userId or r.materialUserId = :userId or r.technicianUserId = :userId
+                or r.ipqcUserId = :userId or r.foremanUserId = :userId
+            """)
+    boolean isApprovalStaff(@Param("userId") Long userId);
+
     boolean existsByUserCode(String userCode);
 
     boolean existsByEmail(String email);

@@ -13,6 +13,7 @@ import com.example.demo.entity.ApprovalRequestHourDefect;
 import com.example.demo.entity.ProductionSession;
 import com.example.demo.entity.SessionHour;
 import com.example.demo.entity.SessionHourDefect;
+import com.example.demo.enums.ApprovalRequestType;
 import com.example.demo.enums.ApprovalStatus;
 import com.example.demo.enums.ProductionStage;
 import com.example.demo.enums.Status;
@@ -43,6 +44,8 @@ import org.springframework.util.StringUtils;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Locale;
@@ -65,6 +68,7 @@ public class ApprovalService {
     private final ProductionSessionRepository productionSessionRepository;
     private final RedissonClient redissonClient;
     private final SessionStaffService sessionStaffService;
+    private final ProductionSessionService productionSessionService;
     private final TransactionTemplate transactionTemplate;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -144,6 +148,56 @@ public class ApprovalService {
         }
     }
 
+    /**
+     * Sửa phiếu: gửi yêu cầu loại UPDATE cho phiếu đang ACTIVE (chưa chốt ca).
+     * Không được đổi ngày / ca / line; phải có thay đổi so với phiếu hiện tại (checker không phải duyệt bản y nguyên).
+     */
+    @AuditAction("SESSION_UPDATE")
+    public ApprovalRequestDTO submitUpdate(Long sessionId, CreateProductionSessionReq body) {
+        validateSheet(body);
+        sessionStaffService.validate(SessionStaffService.of(body.leaderUserId(), body.materialUserId(),
+                body.technicianUserId(), body.ipqcUserId(), body.foremanUserId()));
+        ProductionSession current = productionSessionService.loadVisible(sessionId);
+        if (current.getLineCode() != body.lineCode() || current.getShift() != body.shift()
+                || !current.getProductionDate().equals(body.productionDate())) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_SLOT_CHANGED);
+        }
+        String maker = SecurityUtils.getCurrentUserCode();
+        String slotKey = SLOT_LOCK_PREFIX + body.lineCode() + ":" + body.productionDate() + ":" + body.shift();
+
+        RLock makerLock = acquire(MAKER_LOCK_PREFIX + maker, ErrorMessage.PRODUCTION_SESSION_MAKER_LOCKED);
+        try {
+            RLock slotLock = acquire(slotKey, ErrorMessage.PRODUCTION_SESSION_SLOT_LOCKED);
+            try {
+                return transactionTemplate.execute(status -> {
+                    ProductionSession session = productionSessionRepository.findWithHoursById(sessionId)
+                            .orElseThrow(() -> AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND));
+                    if (session.getStatus() != Status.ACTIVE) {
+                        throw AppException.error(ErrorMessage.PRODUCTION_SESSION_ALREADY_CLOSED);
+                    }
+                    if (approvalRequestRepository.existsByCreatedByAndStatus(maker, ApprovalStatus.PENDING)) {
+                        throw AppException.error(ErrorMessage.PRODUCTION_SESSION_MAKER_PENDING_EXISTS);
+                    }
+                    if (approvalRequestRepository.existsByLineCodeAndProductionDateAndShiftAndStatus(
+                            body.lineCode(), body.productionDate(), body.shift(), ApprovalStatus.PENDING)) {
+                        throw AppException.error(ErrorMessage.PRODUCTION_SESSION_PENDING_EXISTS);
+                    }
+                    ApprovalRequest request = toRequest(body);
+                    if (SheetSnapshot.of(request).equals(SheetSnapshot.of(session))) {
+                        throw AppException.error(ErrorMessage.PRODUCTION_SESSION_NO_CHANGE);
+                    }
+                    request.setRequestType(ApprovalRequestType.UPDATE);
+                    request.setSessionId(sessionId);
+                    return ApprovalRequestDTO.fromEntity(approvalRequestRepository.save(request));
+                });
+            } finally {
+                release(slotLock);
+            }
+        } finally {
+            release(makerLock);
+        }
+    }
+
     /** Lấy lock ngay (không chờ); đang có người giữ thì báo lỗi. */
     private RLock acquire(String key, ErrorMessage busy) {
         RLock lock = redissonClient.getLock(key);
@@ -174,13 +228,17 @@ public class ApprovalService {
         return withRequestLock(id, () -> {
             ApprovalRequest request = loadPending(id);
 
-            if (productionSessionRepository.existsByLineCodeAndProductionDateAndShift(
-                    request.getLineCode(), request.getProductionDate(), request.getShift())) {
-                throw AppException.error(ErrorMessage.PRODUCTION_SESSION_DUPLICATE);
+            ProductionSession session;
+            if (request.getRequestType() == ApprovalRequestType.UPDATE) {
+                session = applyUpdate(request);
+            } else {
+                if (productionSessionRepository.existsByLineCodeAndProductionDateAndShift(
+                        request.getLineCode(), request.getProductionDate(), request.getShift())) {
+                    throw AppException.error(ErrorMessage.PRODUCTION_SESSION_DUPLICATE);
+                }
+                session = toSession(request);
+                productionSessionRepository.save(session);
             }
-
-            ProductionSession session = toSession(request);
-            productionSessionRepository.save(session);
             // Đẩy realtime sau khi commit (xem SessionUpdatesPublisher).
             eventPublisher.publishEvent(new SessionChangedEvent(session.getId(), session.getLineCode(),
                     session.getProductionDate(), session.getShift()));
@@ -249,11 +307,39 @@ public class ApprovalService {
         return request;
     }
 
+    /** Duyệt yêu cầu sửa: ghi đè phiếu (còn ACTIVE) bằng snapshot trong yêu cầu. */
+    private ProductionSession applyUpdate(ApprovalRequest request) {
+        ProductionSession session = productionSessionRepository.findWithHoursById(request.getSessionId())
+                .orElseThrow(() -> AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND));
+        if (session.getStatus() != Status.ACTIVE) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_ALREADY_CLOSED);
+        }
+        copySheet(request, session);
+        // Xoá giờ cũ và flush trước khi thêm giờ mới, tránh trùng khoá (session_id, hour_slot).
+        session.getHours().clear();
+        productionSessionRepository.saveAndFlush(session);
+        for (ApprovalRequestHour source : request.getHours()) {
+            session.getHours().add(toSessionHour(source, session));
+        }
+        return productionSessionRepository.save(session);
+    }
+
     private static ProductionSession toSession(ApprovalRequest request) {
         ProductionSession session = new ProductionSession();
         session.setLineCode(request.getLineCode());
         session.setProductionDate(request.getProductionDate());
         session.setShift(request.getShift());
+        session.setStatus(Status.ACTIVE);
+        session.setMakerBy(request.getCreatedBy());
+        copySheet(request, session);
+        for (ApprovalRequestHour source : request.getHours()) {
+            session.getHours().add(toSessionHour(source, session));
+        }
+        return session;
+    }
+
+    /** Phần nội dung phiếu (không gồm ngày / ca / line / giờ) từ yêu cầu sang phiên. */
+    private static void copySheet(ApprovalRequest request, ProductionSession session) {
         session.setLineName(request.getLineName());
         session.setProductName(request.getProductName());
         session.setOrderCode(request.getOrderCode());
@@ -264,17 +350,58 @@ public class ApprovalService {
         session.setDailyPlan1(request.getDailyPlan1());
         session.setDailyPlan2(request.getDailyPlan2());
         session.setDailyPlan3(request.getDailyPlan3());
-        session.setStatus(Status.ACTIVE);
-        session.setMakerBy(request.getCreatedBy());
         session.setLeaderUserId(request.getLeaderUserId());
         session.setMaterialUserId(request.getMaterialUserId());
         session.setTechnicianUserId(request.getTechnicianUserId());
         session.setIpqcUserId(request.getIpqcUserId());
         session.setForemanUserId(request.getForemanUserId());
-        for (ApprovalRequestHour source : request.getHours()) {
-            session.getHours().add(toSessionHour(source, session));
+    }
+
+    /**
+     * Nội dung so sánh được của phiếu (yêu cầu sửa vs phiếu hiện tại) để chặn "sửa mà không đổi gì".
+     * Giờ sắp theo khung giờ; tên lỗi sắp theo cột + key.
+     */
+    private record SheetSnapshot(List<Object> head, List<List<Object>> hours) {
+
+        static SheetSnapshot of(ApprovalRequest r) {
+            List<List<Object>> hours = r.getHours().stream()
+                    .sorted(Comparator.comparing(ApprovalRequestHour::getHourSlot))
+                    .map(h -> hour(h.getHourSlot(), h.getPlan1(), h.getPlan2(), h.getPlan3(), h.getSl1(), h.getSl2(),
+                            h.getSl3(), h.getDefectQty1(), h.getDefectQty2(), h.getDefectQty3(), h.getIssue(),
+                            h.getDowntime(), h.getCause(), h.getCorrectiveAction(), h.getResult(),
+                            h.getDefects().stream().map(d -> d.getStageNo() + "|" + d.getDefectName() + "|" + d.getQty())))
+                    .toList();
+            return new SheetSnapshot(head(r.getLineName(), r.getProductName(), r.getOrderCode(), r.getManPower(),
+                    r.getStage1(), r.getStage2(), r.getStage3(), r.getDailyPlan1(), r.getDailyPlan2(),
+                    r.getDailyPlan3(), r.getLeaderUserId(), r.getMaterialUserId(), r.getTechnicianUserId(),
+                    r.getIpqcUserId(), r.getForemanUserId()), hours);
         }
-        return session;
+
+        static SheetSnapshot of(ProductionSession s) {
+            List<List<Object>> hours = s.getHours().stream()
+                    .sorted(Comparator.comparing(SessionHour::getHourSlot))
+                    .map(h -> hour(h.getHourSlot(), h.getPlan1(), h.getPlan2(), h.getPlan3(), h.getSl1(), h.getSl2(),
+                            h.getSl3(), h.getDefectQty1(), h.getDefectQty2(), h.getDefectQty3(), h.getIssue(),
+                            h.getDowntime(), h.getCause(), h.getCorrectiveAction(), h.getResult(),
+                            h.getDefects().stream().map(d -> d.getStageNo() + "|" + d.getDefectName() + "|" + d.getQty())))
+                    .toList();
+            return new SheetSnapshot(head(s.getLineName(), s.getProductName(), s.getOrderCode(), s.getManPower(),
+                    s.getStage1(), s.getStage2(), s.getStage3(), s.getDailyPlan1(), s.getDailyPlan2(),
+                    s.getDailyPlan3(), s.getLeaderUserId(), s.getMaterialUserId(), s.getTechnicianUserId(),
+                    s.getIpqcUserId(), s.getForemanUserId()), hours);
+        }
+
+        private static List<Object> head(Object... values) {
+            return Arrays.asList(values);
+        }
+
+        private static List<Object> hour(Object slot, Object p1, Object p2, Object p3, Object s1, Object s2,
+                                         Object s3, Object d1, Object d2, Object d3, Object issue,
+                                         Object downtime, Object cause, Object action, Object result,
+                                         java.util.stream.Stream<String> defects) {
+            return Arrays.asList(slot, p1, p2, p3, s1, s2, s3, d1, d2, d3, issue, downtime, cause, action, result,
+                    defects.sorted().toList());
+        }
     }
 
     private static SessionHour toSessionHour(ApprovalRequestHour source, ProductionSession session) {

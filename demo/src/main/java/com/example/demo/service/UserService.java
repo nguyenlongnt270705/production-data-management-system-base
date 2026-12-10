@@ -268,6 +268,10 @@ public class UserService {
             throw AppException.error(ErrorMessage.SYSTEM_ADMIN_DELETE_PROTECTED);
         }
         privilegeGuard.assertCanManageUser(user);
+        // Phiếu cần giữ nguyên nhân sự để truy vết → không xoá, chỉ ngừng hoạt động.
+        if (userRepository.isSessionStaff(id) || userRepository.isApprovalStaff(id)) {
+            throw AppException.error(ErrorMessage.USER_IN_USE);
+        }
 
         String avatarKey = user.getAvatarObjectKey();
         user.getRoles().clear();

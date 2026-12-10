@@ -128,6 +128,19 @@ public class ProductionSession extends AbstractAuditingEntity {
     @Column(name = "tc_confirmed_date")
     private Instant tcConfirmedDate;
 
+    /** ĐC xác nhận (đốc công được gán, sau chốt ca): chụp lại như TC; null = chưa xác nhận. */
+    @Column(name = "dc_confirmed_by", length = 100)
+    private String dcConfirmedBy;
+
+    @Column(name = "dc_confirmed_name", length = 150)
+    private String dcConfirmedName;
+
+    @Column(name = "dc_confirmed_email", length = 50)
+    private String dcConfirmedEmail;
+
+    @Column(name = "dc_confirmed_date")
+    private Instant dcConfirmedDate;
+
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("hourSlot ASC")
     @lombok.Builder.Default

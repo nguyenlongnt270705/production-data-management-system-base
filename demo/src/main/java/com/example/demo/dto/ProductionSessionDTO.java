@@ -42,6 +42,10 @@ public class ProductionSessionDTO {
     private String tcConfirmedName;
     private String tcConfirmedEmail;
     private Instant tcConfirmedDate;
+    private String dcConfirmedBy;
+    private String dcConfirmedName;
+    private String dcConfirmedEmail;
+    private Instant dcConfirmedDate;
     private String createdBy;
     private Instant createdDate;
     private String modifiedBy;
@@ -117,6 +121,10 @@ public class ProductionSessionDTO {
         this.tcConfirmedName = entity.getTcConfirmedName();
         this.tcConfirmedEmail = entity.getTcConfirmedEmail();
         this.tcConfirmedDate = entity.getTcConfirmedDate();
+        this.dcConfirmedBy = entity.getDcConfirmedBy();
+        this.dcConfirmedName = entity.getDcConfirmedName();
+        this.dcConfirmedEmail = entity.getDcConfirmedEmail();
+        this.dcConfirmedDate = entity.getDcConfirmedDate();
         this.createdBy = entity.getCreatedBy();
         this.createdDate = entity.getCreatedDate();
         this.modifiedBy = entity.getModifiedBy();

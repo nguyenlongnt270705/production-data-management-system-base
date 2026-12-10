@@ -83,8 +83,8 @@ public class ProductionSessionService {
     public ProductionSessionDTO getById(Long id) {
         ProductionSession session = productionSessionRepository.findWithHoursById(id)
                 .orElseThrow(() -> AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND));
-        // Phiên của người khác: báo không tìm thấy, không để lộ là phiên có tồn tại.
-        if (!canViewAll() && !SecurityUtils.getCurrentUserCode().equals(session.getMakerBy())) {
+        // Phiên không được xem: báo không tìm thấy, không để lộ là phiên có tồn tại.
+        if (!isVisible(session)) {
             throw AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND);
         }
         return withStaff(session);
@@ -109,6 +109,38 @@ public class ProductionSessionService {
         eventPublisher.publishEvent(new SessionChangedEvent(closed.getId(), closed.getLineCode(),
                 closed.getProductionDate(), closed.getShift()));
         return withStaff(closed);
+    }
+
+    /**
+     * ĐC xác nhận: chỉ đốc công được gán, sau khi TC đã chốt ca, 1 lần.
+     * Đọc trước để báo lỗi rõ; ghi bằng update có điều kiện để 2 lần bấm cùng lúc chỉ 1 lần thành công.
+     */
+    @Transactional
+    @AuditAction("SESSION_FOREMAN_CONFIRM")
+    public ProductionSessionDTO foremanConfirm(Long id) {
+        ProductionSession session = loadVisible(id);
+        Long myId = SecurityUtils.getCurrentUserId();
+        if (!myId.equals(session.getForemanUserId())) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOREMAN);
+        }
+        if (session.getStatus() != Status.INACTIVE) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_CLOSED);
+        }
+        if (session.getDcConfirmedBy() != null) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_FOREMAN_CONFIRMED);
+        }
+        String userCode = SecurityUtils.getCurrentUserCode();
+        User user = userRepository.findByUserCode(userCode)
+                .orElseThrow(() -> AppException.error(ErrorMessage.USER_NOT_FOUND));
+        if (productionSessionRepository.confirmDc(id, myId, userCode, user.getFullName(), user.getEmail(),
+                Instant.now()) == 0) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_FOREMAN_CONFIRMED);
+        }
+        ProductionSession confirmed = productionSessionRepository.findWithHoursById(id)
+                .orElseThrow(() -> AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND));
+        eventPublisher.publishEvent(new SessionChangedEvent(confirmed.getId(), confirmed.getLineCode(),
+                confirmed.getProductionDate(), confirmed.getShift()));
+        return withStaff(confirmed);
     }
 
     @Transactional(readOnly = true)
@@ -154,13 +186,21 @@ public class ProductionSessionService {
         return dto;
     }
 
-    private ProductionSession loadVisible(Long id) {
+    /** Phiên người dùng hiện tại được xem (không thì báo không tìm thấy). */
+    public ProductionSession loadVisible(Long id) {
         ProductionSession session = productionSessionRepository.findById(id)
                 .orElseThrow(() -> AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND));
-        if (!canViewAll() && !SecurityUtils.getCurrentUserCode().equals(session.getMakerBy())) {
+        if (!isVisible(session)) {
             throw AppException.error(ErrorMessage.PRODUCTION_SESSION_NOT_FOUND);
         }
         return session;
+    }
+
+    /** Xem được: có SESSION_VIEW_ALL, hoặc mình tạo, hoặc mình là đốc công được gán. */
+    private static boolean isVisible(ProductionSession session) {
+        return canViewAll()
+                || SecurityUtils.getCurrentUserCode().equals(session.getMakerBy())
+                || SecurityUtils.getCurrentUserId().equals(session.getForemanUserId());
     }
 
     private Specification<ProductionSession> ownerScope() {
@@ -168,7 +208,10 @@ public class ProductionSessionService {
             return (root, query, cb) -> cb.conjunction();
         }
         String me = SecurityUtils.getCurrentUserCode();
-        return (root, query, cb) -> cb.equal(root.get("makerBy"), me);
+        Long myId = SecurityUtils.getCurrentUserId();
+        return (root, query, cb) -> cb.or(
+                cb.equal(root.get("makerBy"), me),
+                cb.equal(root.get("foremanUserId"), myId));
     }
 
     private static boolean canViewAll() {

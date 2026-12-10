@@ -24,6 +24,9 @@ public interface ProductionSessionRepository extends JpaRepository<ProductionSes
     @EntityGraph(attributePaths = "hours")
     Optional<ProductionSession> findWithHoursById(Long id);
 
+    /** Phiếu của 1 ngày + ca (tối đa 1 / line). */
+    List<ProductionSession> findAllByProductionDateAndShift(LocalDate productionDate, Shift shift);
+
     boolean existsByLineCodeAndProductionDateAndShift(ProductionLine lineCode, LocalDate productionDate, Shift shift);
 
     /** Phiếu của line trong ngày + ca (tối đa 1 nhờ unique key), kèm hours. */
@@ -44,6 +47,22 @@ public interface ProductionSessionRepository extends JpaRepository<ProductionSes
             where s.id = :id and s.status = com.example.demo.enums.Status.ACTIVE
             """)
     int confirmTc(@Param("id") Long id, @Param("userCode") String userCode, @Param("fullName") String fullName,
+                  @Param("email") String email, @Param("confirmedAt") Instant confirmedAt);
+
+    /**
+     * ĐC xác nhận nguyên tử: chỉ ghi khi TC đã chốt (INACTIVE), chưa có ĐC xác nhận và người bấm
+     * đúng là đốc công được gán. Trả về số dòng cập nhật (0 = không thoả điều kiện).
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update ProductionSession s
+            set s.dcConfirmedBy = :userCode, s.dcConfirmedName = :fullName,
+                s.dcConfirmedEmail = :email, s.dcConfirmedDate = :confirmedAt
+            where s.id = :id and s.status = com.example.demo.enums.Status.INACTIVE
+                and s.dcConfirmedBy is null and s.foremanUserId = :foremanUserId
+            """)
+    int confirmDc(@Param("id") Long id, @Param("foremanUserId") Long foremanUserId,
+                  @Param("userCode") String userCode, @Param("fullName") String fullName,
                   @Param("email") String email, @Param("confirmedAt") Instant confirmedAt);
 
     /** Tên lỗi line đã nhập, nhiều lần nhất trước (gợi ý khi gõ). Mỗi dòng: [defectKey, defectName, tổng số lần]. */

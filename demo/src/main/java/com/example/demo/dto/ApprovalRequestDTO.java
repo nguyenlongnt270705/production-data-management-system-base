@@ -1,5 +1,7 @@
 package com.example.demo.dto;
 
+import com.example.demo.enums.ApprovalRequestType;
+
 import com.example.demo.entity.ApprovalRequest;
 import com.example.demo.entity.ApprovalRequestHour;
 import com.example.demo.entity.ApprovalRequestHourDefect;
@@ -40,6 +42,7 @@ public class ApprovalRequestDTO {
     private Instant checkedDate;
     private String rejectReason;
     private Long sessionId;
+    private ApprovalRequestType requestType;
     private String createdBy;
     private Instant createdDate;
     private String modifiedBy;
@@ -115,6 +118,7 @@ public class ApprovalRequestDTO {
         dto.checkedDate = entity.getCheckedDate();
         dto.rejectReason = entity.getRejectReason();
         dto.sessionId = entity.getSessionId();
+        dto.requestType = entity.getRequestType();
         dto.createdBy = entity.getCreatedBy();
         dto.createdDate = entity.getCreatedDate();
         dto.modifiedBy = entity.getModifiedBy();

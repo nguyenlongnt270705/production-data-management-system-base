@@ -1,5 +1,7 @@
 package com.example.demo.entity;
 
+import com.example.demo.enums.ApprovalRequestType;
+
 import com.example.demo.enums.ApprovalStatus;
 import com.example.demo.enums.ProductionLine;
 import com.example.demo.enums.Shift;
@@ -116,7 +118,13 @@ public class ApprovalRequest extends AbstractAuditingEntity {
     @Column(name = "reject_reason", length = 500)
     private String rejectReason;
 
-    /** Phiên sản xuất sinh ra khi được duyệt. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "request_type", nullable = false, length = 10)
+    @lombok.Builder.Default
+    private ApprovalRequestType requestType = ApprovalRequestType.CREATE;
+
+    /** CREATE: phiên sinh ra khi được duyệt. UPDATE: phiên đang được sửa. */
     @Column(name = "session_id")
     private Long sessionId;
 
