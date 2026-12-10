@@ -1,6 +1,7 @@
 spring:
   config:
-    import: file:./.env[.properties]
+    # optional: trong Docker không có file .env, biến môi trường do docker-compose truyền vào
+    import: optional:file:./.env[.properties]
   profiles:
     active: dev
   application:

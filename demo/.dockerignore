@@ -1,0 +1,10 @@
+# Không đưa mật khẩu và file build vào image
+.env
+*.env
+target/
+.git
+.idea
+.vscode
+*.iml
+HELP.md
+docker-compose*.yml
