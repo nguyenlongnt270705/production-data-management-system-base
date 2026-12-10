@@ -11,6 +11,9 @@ public record SearchProductionSessionReq(
         String productName,
         Shift shift,
         Status status,
-        LocalDate productionDate
+        LocalDate productionDate,
+        /* Lọc khoảng ngày sản xuất (gồm cả 2 đầu); null = không giới hạn. */
+        LocalDate fromDate,
+        LocalDate toDate
 ) {
 }

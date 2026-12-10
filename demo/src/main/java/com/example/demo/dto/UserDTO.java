@@ -32,7 +32,8 @@ public class UserDTO {
     private String modifiedBy;
     private Instant modifiedDate;
 
-    public record RoleInfo(Long id, String name) {
+    /** systemAdmin = vai trò quản trị hệ thống (SA). */
+    public record RoleInfo(Long id, String name, boolean systemAdmin) {
     }
 
     public static UserDTO fromEntity(User entity) {
@@ -55,7 +56,7 @@ public class UserDTO {
         this.status = entity.getStatus();
         this.roles = entity.getRoles().stream()
                 .sorted(Comparator.comparing(Role::getName))
-                .map(role -> new RoleInfo(role.getId(), role.getName()))
+                .map(role -> new RoleInfo(role.getId(), role.getName(), role.isSystemAdmin()))
                 .toList();
         this.createdBy = entity.getCreatedBy();
         this.createdDate = entity.getCreatedDate();

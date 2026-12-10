@@ -29,6 +29,7 @@ public class ProductionSessionDTO {
     private String productName;
     private String orderCode;
     private Integer manPower;
+    private Integer orderPlan;
     private ProductionStage stage1;
     private ProductionStage stage2;
     private ProductionStage stage3;
@@ -109,6 +110,7 @@ public class ProductionSessionDTO {
         this.productName = entity.getProductName();
         this.orderCode = entity.getOrderCode();
         this.manPower = entity.getManPower();
+        this.orderPlan = entity.getOrderPlan();
         this.stage1 = entity.getStage1();
         this.stage2 = entity.getStage2();
         this.stage3 = entity.getStage3();

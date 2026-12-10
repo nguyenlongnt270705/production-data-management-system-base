@@ -241,6 +241,12 @@ public class ProductionSessionService {
             if (filter.productionDate() != null) {
                 predicates.add(cb.equal(root.get("productionDate"), filter.productionDate()));
             }
+            if (filter.fromDate() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("productionDate"), filter.fromDate()));
+            }
+            if (filter.toDate() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("productionDate"), filter.toDate()));
+            }
             return cb.and(predicates.toArray(Predicate[]::new));
         };
     }

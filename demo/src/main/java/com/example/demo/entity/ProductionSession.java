@@ -63,6 +63,10 @@ public class ProductionSession extends AbstractAuditingEntity {
     @Column(name = "man_power", nullable = false)
     private Integer manPower;
 
+    /** Kế hoạch tổng lệnh: tổng sản lượng của cả lệnh (in ở cột "Kế hoạch tổng lệnh" khi xuất Excel). */
+    @Column(name = "order_plan")
+    private Integer orderPlan;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "stage_1", length = 10)

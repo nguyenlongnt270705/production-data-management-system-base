@@ -22,6 +22,7 @@ import com.example.demo.exception.ErrorMessage;
 import com.example.demo.realtime.SessionChangedEvent;
 import com.example.demo.repository.ApprovalRequestRepository;
 import com.example.demo.repository.ProductionSessionRepository;
+import com.example.demo.repository.UserRepository;
 import com.example.demo.security.Permissions;
 import com.example.demo.util.DefectNames;
 import com.example.demo.util.SecurityUtils;
@@ -71,6 +72,7 @@ public class ApprovalService {
     private final ProductionSessionService productionSessionService;
     private final TransactionTemplate transactionTemplate;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public SearchResponse<ApprovalRequestDTO> search(SearchRequest<SearchApprovalReq> request) {
@@ -117,6 +119,8 @@ public class ApprovalService {
     @AuditAction("SESSION_CREATE")
     public ApprovalRequestDTO submitCreate(CreateProductionSessionReq body) {
         validateSheet(body);
+        // Người tạo là trưởng chuyền của phiếu; chỉ SA được chọn trưởng chuyền khác.
+        assertLeaderAllowed(body.leaderUserId(), SecurityUtils.getCurrentUserId());
         sessionStaffService.validate(SessionStaffService.of(body.leaderUserId(), body.materialUserId(),
                 body.technicianUserId(), body.ipqcUserId(), body.foremanUserId()));
         String maker = SecurityUtils.getCurrentUserCode();
@@ -158,6 +162,8 @@ public class ApprovalService {
         sessionStaffService.validate(SessionStaffService.of(body.leaderUserId(), body.materialUserId(),
                 body.technicianUserId(), body.ipqcUserId(), body.foremanUserId()));
         ProductionSession current = productionSessionService.loadVisible(sessionId);
+        // Sửa phiếu: không phải SA thì không đổi trưởng chuyền.
+        assertLeaderAllowed(body.leaderUserId(), current.getLeaderUserId());
         if (current.getLineCode() != body.lineCode() || current.getShift() != body.shift()
                 || !current.getProductionDate().equals(body.productionDate())) {
             throw AppException.error(ErrorMessage.PRODUCTION_SESSION_SLOT_CHANGED);
@@ -344,6 +350,7 @@ public class ApprovalService {
         session.setProductName(request.getProductName());
         session.setOrderCode(request.getOrderCode());
         session.setManPower(request.getManPower());
+        session.setOrderPlan(request.getOrderPlan());
         session.setStage1(request.getStage1());
         session.setStage2(request.getStage2());
         session.setStage3(request.getStage3());
@@ -371,7 +378,7 @@ public class ApprovalService {
                             h.getDowntime(), h.getCause(), h.getCorrectiveAction(), h.getResult(),
                             h.getDefects().stream().map(d -> d.getStageNo() + "|" + d.getDefectName() + "|" + d.getQty())))
                     .toList();
-            return new SheetSnapshot(head(r.getLineName(), r.getProductName(), r.getOrderCode(), r.getManPower(),
+            return new SheetSnapshot(head(r.getLineName(), r.getProductName(), r.getOrderCode(), r.getManPower(), r.getOrderPlan(),
                     r.getStage1(), r.getStage2(), r.getStage3(), r.getDailyPlan1(), r.getDailyPlan2(),
                     r.getDailyPlan3(), r.getLeaderUserId(), r.getMaterialUserId(), r.getTechnicianUserId(),
                     r.getIpqcUserId(), r.getForemanUserId()), hours);
@@ -385,7 +392,7 @@ public class ApprovalService {
                             h.getDowntime(), h.getCause(), h.getCorrectiveAction(), h.getResult(),
                             h.getDefects().stream().map(d -> d.getStageNo() + "|" + d.getDefectName() + "|" + d.getQty())))
                     .toList();
-            return new SheetSnapshot(head(s.getLineName(), s.getProductName(), s.getOrderCode(), s.getManPower(),
+            return new SheetSnapshot(head(s.getLineName(), s.getProductName(), s.getOrderCode(), s.getManPower(), s.getOrderPlan(),
                     s.getStage1(), s.getStage2(), s.getStage3(), s.getDailyPlan1(), s.getDailyPlan2(),
                     s.getDailyPlan3(), s.getLeaderUserId(), s.getMaterialUserId(), s.getTechnicianUserId(),
                     s.getIpqcUserId(), s.getForemanUserId()), hours);
@@ -530,6 +537,7 @@ public class ApprovalService {
                 .productName(body.productName().trim())
                 .orderCode(body.orderCode().trim())
                 .manPower(body.manPower())
+                .orderPlan(body.orderPlan())
                 .stage1(body.stage1())
                 .stage2(body.stage2())
                 .stage3(body.stage3())
@@ -601,6 +609,13 @@ public class ApprovalService {
         }
     }
 
+    /** Không phải SA thì trưởng chuyền phải đúng {@code allowedLeaderId}. */
+    private void assertLeaderAllowed(Long leaderUserId, Long allowedLeaderId) {
+        if (!leaderUserId.equals(allowedLeaderId) && !userRepository.isSystemAdmin(SecurityUtils.getCurrentUserId())) {
+            throw AppException.error(ErrorMessage.PRODUCTION_SESSION_LEADER_FIXED);
+        }
+    }
+
     private static boolean canViewAll() {
         return SecurityUtils.getCurrentPermissions().contains(Permissions.APPROVAL_VIEW_ALL);
     }
@@ -624,6 +639,12 @@ public class ApprovalService {
             }
             if (filter.productionDate() != null) {
                 predicates.add(cb.equal(root.get("productionDate"), filter.productionDate()));
+            }
+            if (filter.fromDate() != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("productionDate"), filter.fromDate()));
+            }
+            if (filter.toDate() != null) {
+                predicates.add(cb.lessThanOrEqualTo(root.get("productionDate"), filter.toDate()));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

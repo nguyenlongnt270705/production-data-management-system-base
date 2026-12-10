@@ -245,7 +245,7 @@ public class ProgressExportService {
                 int groupEnd = r - 1;
                 String reportDate = s.getProductionDate().format(DATE);
                 merge(sheet, groupStart, groupEnd, 0, 0, reportDate, st.cellCenter);
-                merge(sheet, groupStart, groupEnd, 1, 1, "", st.cellCenter);
+                mergeNumber(sheet, groupStart, groupEnd, 1, s.getOrderPlan(), st.cellCenter);
                 merge(sheet, groupStart, groupEnd, 2, 2, s.getOrderCode(), st.cellCenter);
                 merge(sheet, groupStart, groupEnd, 3, 3, s.getProductName(), st.cellCenter);
                 merge(sheet, groupStart, groupEnd, 4, 4, reportDate, st.cellCenter);
@@ -354,6 +354,17 @@ public class ProgressExportService {
         cell(sheet, r1, c1).setCellValue(value);
         if (r1 != r2 || c1 != c2) {
             sheet.addMergedRegion(new CellRangeAddress(r1, r2, c1, c2));
+        }
+    }
+
+    /** Gộp ô dọc theo nhóm dòng, ghi số (null = để trống). */
+    private static void mergeNumber(Sheet sheet, int r1, int r2, int c, Integer value, CellStyle style) {
+        merge(sheet, r1, r2, c, c, "", style);
+        Cell cell = cell(sheet, r1, c);
+        if (value != null) {
+            cell.setCellValue(value);
+        } else {
+            cell.setBlank();
         }
     }
 

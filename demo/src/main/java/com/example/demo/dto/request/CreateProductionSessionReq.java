@@ -25,6 +25,8 @@ public record CreateProductionSessionReq(
         @NotNull(message = "Số công nhân không được để trống")
         @Min(value = 1, message = "Số công nhân phải lớn hơn 0")
         @Max(value = 9999, message = "Số công nhân không hợp lệ") Integer manPower,
+        @NotNull(message = "Kế hoạch tổng lệnh không được để trống")
+        @Min(value = 1, message = "Kế hoạch tổng lệnh phải lớn hơn 0") Integer orderPlan,
         ProductionStage stage1,
         ProductionStage stage2,
         ProductionStage stage3,

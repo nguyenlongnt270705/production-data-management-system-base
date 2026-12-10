@@ -31,6 +31,7 @@ public class ApprovalRequestDTO {
     private String productName;
     private String orderCode;
     private Integer manPower;
+    private Integer orderPlan;
     private ProductionStage stage1;
     private ProductionStage stage2;
     private ProductionStage stage3;
@@ -108,6 +109,7 @@ public class ApprovalRequestDTO {
         dto.productName = entity.getProductName();
         dto.orderCode = entity.getOrderCode();
         dto.manPower = entity.getManPower();
+        dto.orderPlan = entity.getOrderPlan();
         dto.stage1 = entity.getStage1();
         dto.stage2 = entity.getStage2();
         dto.stage3 = entity.getStage3();

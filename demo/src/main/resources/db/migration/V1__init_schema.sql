@@ -134,6 +134,8 @@ CREATE TABLE production_session
     product_name    VARCHAR(150) NOT NULL,
     order_code      VARCHAR(50)  NOT NULL,
     man_power       INT          NOT NULL,
+    -- Kế hoạch tổng lệnh (tổng sản lượng của cả lệnh), nhập khi tạo phiếu.
+    order_plan      INT          NULL,
     stage_1         VARCHAR(10)  NULL,
     stage_2         VARCHAR(10)  NULL,
     stage_3         VARCHAR(10)  NULL,
@@ -233,6 +235,8 @@ CREATE TABLE approval_request
     product_name    VARCHAR(150) NOT NULL,
     order_code      VARCHAR(50)  NOT NULL,
     man_power       INT          NOT NULL,
+    -- Kế hoạch tổng lệnh (tổng sản lượng của cả lệnh), nhập khi tạo phiếu.
+    order_plan      INT          NULL,
     stage_1         VARCHAR(10)  NULL,
     stage_2         VARCHAR(10)  NULL,
     stage_3         VARCHAR(10)  NULL,

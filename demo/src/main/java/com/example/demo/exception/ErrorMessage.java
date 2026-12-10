@@ -39,6 +39,7 @@ public enum ErrorMessage {
     SESSION_EXPIRED(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"),
     SESSION_REPLACED(401, "SESSION_REPLACED", "Tài khoản đã được đăng nhập ở nơi khác"),
     PRODUCTION_SESSION_NOT_FOUND(404, "PRODUCTION_SESSION_NOT_FOUND", "Không tìm thấy phiên sản xuất"),
+    PRODUCTION_SESSION_LEADER_FIXED(403, "PRODUCTION_SESSION_LEADER_FIXED", "Chỉ quản trị hệ thống mới được chọn hoặc đổi trưởng chuyền của phiếu"),
     PRODUCTION_SESSION_DUPLICATE(409, "PRODUCTION_SESSION_DUPLICATE", "Line này đã có phiên sản xuất cho ngày và ca đã chọn"),
     PRODUCTION_SESSION_PENDING_EXISTS(409, "PRODUCTION_SESSION_PENDING_EXISTS", "Line này đang có yêu cầu chờ phê duyệt cho ngày và ca đã chọn"),
     PRODUCTION_SESSION_MAKER_PENDING_EXISTS(409, "PRODUCTION_SESSION_MAKER_PENDING_EXISTS", "Bạn đang có 1 yêu cầu chờ phê duyệt, vui lòng chờ duyệt xong rồi gửi tiếp"),
